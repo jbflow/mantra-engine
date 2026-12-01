@@ -86,7 +86,7 @@ test("parses explicit MIP device parameters and validates numeric values", () =>
     domain: "parameters",
     intent: { action: "set", target: { role: "vocal", parameter_name: "volume" }, amount: -6, unit: "db" }
   }]);
-  assert.ok(parseTextToIntents("increase attack on bass").errors);
+  assert.ok(parseTextToIntents("increase attack on bass").clarifications?.length);
 });
 
 test("resolves device objects separately from track destinations", () => {
@@ -154,18 +154,122 @@ test("preserves command order and only resolves adjacent unambiguous track refer
   assert.equal(parseTextToIntents("make bass warmer and brighter").intents[0]?.intent.action, "adjust_many");
 });
 
+test("normalizes spoken variants and word numbers into executable MIP intents", () => {
+  assert.deepEqual(parseTextToIntents("start playback").intents, [
+    { domain: "transport", intent: { action: "play" } }
+  ]);
+  assert.deepEqual(parseTextToIntents("change tempo to one hundred twenty eight BPM").intents, [
+    { domain: "transport", intent: { action: "set_tempo", bpm: 128 } }
+  ]);
+  assert.deepEqual(parseTextToIntents("turn the volume down on drums by 2 decibels").intents, [
+    {
+      domain: "parameters",
+      intent: { action: "decrease", target: { role: "drums", parameter_name: "volume" }, amount: 2, unit: "db" }
+    }
+  ]);
+  assert.deepEqual(parseTextToIntents("create MIDI bass track and load a piano onto it").intents, [
+    { domain: "structure", intent: { action: "create_track", role: "bass", type: "midi" } },
+    { domain: "structure", intent: { action: "load_device", target: { role: "bass" }, device: "piano", kind: "instrument" } }
+  ]);
+});
+
+test("resolves live track names, ASR near-matches, selected context, and device relationships", () => {
+  const context = {
+    tracks: [
+      { index: 0, name: "808 Drums", devices: ["Glue Compressor"], clips: [null, "Fill"], mute: false },
+      { index: 1, name: "Bass", devices: ["Compressor"] }
+    ],
+    scenes: [{ index: 0, name: "Chorus" }],
+    selectedTrack: "808 Drums",
+    selectedDevice: "Glue Compressor"
+  };
+  assert.deepEqual(parseTextToIntents("mute 808 Drumz then solo it", context).intents, [
+    { domain: "structure", intent: { action: "mute", target: { track_name: "808 Drums" } } },
+    { domain: "structure", intent: { action: "solo", target: { track_name: "808 Drums" } } }
+  ]);
+  assert.deepEqual(parseTextToIntents("increase attack by five milliseconds", context).intents, [
+    {
+      domain: "parameters",
+      intent: {
+        action: "increase",
+        target: {
+          track_name: "808 Drums",
+          device_name: "Glue Compressor",
+          parameter_name: "attack"
+        },
+        amount: 5,
+        unit: "ms"
+      }
+    }
+  ]);
+  assert.deepEqual(parseTextToIntents("set volume to -6 dB", context).intents, [
+    {
+      domain: "parameters",
+      intent: {
+        action: "set",
+        target: { track_name: "808 Drums", parameter_name: "volume" },
+        amount: -6,
+        unit: "db"
+      }
+    }
+  ]);
+  assert.deepEqual(parseTextToIntents("mute bass", context).intents, [
+    { domain: "structure", intent: { action: "mute", target: { track_name: "Bass" } } }
+  ]);
+  assert.deepEqual(parseTextToIntents("select device Glue Compressor on 808 Drumz", context).intents, [
+    { domain: "structure", intent: { action: "select_device", target: { track_name: "808 Drums" }, device_name: "Glue Compressor" } }
+  ]);
+  assert.deepEqual(parseTextToIntents("rename device Glue Compressor on 808 Drums to Glue", context).intents, [
+    { domain: "structure", intent: { action: "rename_device", target: { track_name: "808 Drums" }, device_name: "Glue Compressor", name: "Glue" } }
+  ]);
+  assert.deepEqual(parseTextToIntents("delete device Glue Compressor on 808 Drums", context).intents, [
+    { domain: "structure", intent: { action: "delete_device", target: { track_name: "808 Drums" }, device_name: "Glue Compressor" } }
+  ]);
+  const priorContext = {
+    ...context,
+    selectedTrack: "Bass",
+    previousIntent: {
+      domain: "structure" as const,
+      intent: { action: "select_track" as const, target: { track_name: "808 Drums" } }
+    }
+  };
+  assert.deepEqual(parseTextToIntents("mute it", priorContext).intents, [
+    { domain: "structure", intent: { action: "mute", target: { track_name: "808 Drums" } } }
+  ]);
+  assert.deepEqual(parseTextToIntents("toggle mute 808 Drums", context).intents, [
+    { domain: "structure", intent: { action: "mute", target: { track_name: "808 Drums" } } }
+  ]);
+  assert.deepEqual(parseTextToIntents("launch scene Choruz", context).intents, [
+    { domain: "performance", intent: { action: "trigger_scene", scene_name: "Chorus" } }
+  ]);
+  assert.deepEqual(parseTextToIntents("launch clip Fill on 808 Drumz", context).intents, [
+    {
+      domain: "performance",
+      intent: { action: "trigger_clip", target: { track_name: "808 Drums" }, clip_name: "Fill" }
+    }
+  ]);
+  const duplicateNames = { tracks: [{ index: 0, name: "Bass" }, { index: 1, name: "Bass" }] };
+  assert.ok(parseTextToIntents("mute bass", duplicateNames).errors?.length);
+});
+
+test("asks for required information instead of treating incomplete commands as executable", () => {
+  for (const text of ["create track", "mute", "load reverb", "set tempo", "increase attack on bass"]) {
+    const result = parseTextToIntents(text);
+    assert.deepEqual(result.intents, [], text);
+    assert.ok(result.clarifications?.length, text);
+    assert.equal(result.errors, undefined, text);
+  }
+  const missingDevice = parseTextToIntents("increase attack on bass by 5 ms");
+  assert.deepEqual(missingDevice.intents, []);
+  assert.deepEqual(missingDevice.clarifications, ["Which device should I adjust? Name it, for example 'Compressor'."]);
+});
+
 test("rejects ambiguous, unsupported, or incomplete instructions atomically", () => {
   for (const text of [
     "move the synth from track two to track four",
     "duplicate the bass track and move it below the drums",
-    "create a MIDI track and load a piano onto it",
     "turn down the volume on the drums and increase the reverb on the vocals",
-    "mute bass and play and solo it",
     "duplicate bass and solo it",
-    "mute track two",
-    "mute",
-    "load reverb",
-    "load unknown on bass",
     "trigger clip bass",
     "quantize bass across drums",
     "mute bass between drums and vocals",
@@ -179,9 +283,15 @@ test("rejects ambiguous, unsupported, or incomplete instructions atomically", ()
     "mute track \"bass"
   ]) {
     const result = parseTextToIntents(text);
-    assert.ok(result.errors?.length, text);
+    assert.ok(result.errors?.length || result.clarifications?.length, text);
     assert.deepEqual(result.intents, [], text);
   }
+
+  assert.deepEqual(parseTextToIntents("mute track two").intents, [
+    { domain: "structure", intent: { action: "mute", target: { track_name: "2" } } }
+  ]);
+  assert.equal(parseTextToIntents("mute bass and play and solo it").intents.length, 3);
+  assert.equal(parseTextToIntents("load unknown on bass").intents[0]?.intent.action, "load_device");
 });
 
 test("uses requested quantization strength and rejects conflicting track relationships", () => {

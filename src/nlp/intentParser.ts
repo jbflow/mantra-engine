@@ -13,6 +13,25 @@ import {
 export type ParseResult = {
   intents: Intent[];
   errors?: string[];
+  clarifications?: string[];
+};
+
+export type ParseContextTrack = {
+  index: number;
+  name: string;
+  devices?: readonly string[];
+  clips?: readonly (string | null)[];
+  mute?: boolean;
+  solo?: boolean;
+  arm?: boolean;
+};
+
+export type ParseContext = {
+  tracks?: readonly ParseContextTrack[];
+  scenes?: readonly { index: number; name: string }[];
+  selectedTrack?: string | null;
+  selectedDevice?: string | null;
+  previousIntent?: Intent | null;
 };
 
 const roleValues: Role[] = [
@@ -134,6 +153,7 @@ const subdivisions = [
 type Clause = { raw: string; normalized: string };
 
 const numberWords: Record<string, number> = {
+  zero: 0,
   one: 1,
   two: 2,
   three: 3,
@@ -149,10 +169,81 @@ const numberWords: Record<string, number> = {
   thirteen: 13,
   fourteen: 14,
   fifteen: 15,
-  sixteen: 16
+  sixteen: 16,
+  seventeen: 17,
+  eighteen: 18,
+  nineteen: 19,
+  twenty: 20,
+  thirty: 30,
+  forty: 40,
+  fifty: 50,
+  sixty: 60,
+  seventy: 70,
+  eighty: 80,
+  ninety: 90
 };
 
-const commandStart = /^(?:play|stop|record|toggle|set|locate|loop|metronome|create|add|new|select|arm|disarm|mute|unmute|un-mute|solo|unsolo|un-solo|rename|name|delete|remove|duplicate|load|insert|move|route|copy|quantize|transpose|edit|transform|map|trigger|summarize|describe|query|list|make|increase|decrease|raise|lower|reduce|turn|humanize)\b/i;
+const commandStart = /^(?:play|stop|record|toggle|set|locate|loop|metronome|create|add|new|select|arm|disarm|mute|unmute|un-mute|solo|unsolo|un-solo|rename|name|delete|remove|duplicate|load|insert|move|route|copy|quantize|transpose|edit|transform|map|trigger|summarize|describe|query|list|make|increase|decrease|raise|lower|reduce|turn|humanize|start|begin|resume|pause|halt|switch|focus|choose|launch|fire|silence|unsilence)\b/i;
+
+const parseNumberWords = (raw: string): number | undefined => {
+  const words = raw.toLowerCase().replace(/-/g, " ").split(/\s+/).filter((word) => word !== "and");
+  if (!words.length) return undefined;
+  let total = 0;
+  let current = 0;
+  for (const word of words) {
+    if (word === "hundred") {
+      current = (current || 1) * 100;
+    } else if (word === "thousand") {
+      total += (current || 1) * 1000;
+      current = 0;
+    } else if (word in numberWords) {
+      current += numberWords[word];
+    } else {
+      return undefined;
+    }
+  }
+  return total + current;
+};
+
+const normalizeSpokenNumbers = (text: string): string => {
+  const numberWord = Object.keys(numberWords).join("|");
+  const sequence = `(?:${numberWord})(?:[\\s-]+(?:and\\s+)?(?:${numberWord}|hundred|thousand))*`;
+  const cue = "(track|tempo|bpm|bars?|beats?|beat|clip|scene|by|to|for|strength|amount|velocity|start|length)";
+  const pattern = new RegExp(`\\b${cue}\\s+(${sequence})\\b`, "gi");
+  return text.replace(pattern, (_match, prefix: string, number: string) =>
+    `${prefix} ${parseNumberWords(number) ?? number}`
+  );
+};
+
+const normalizeClause = (raw: string): Clause => {
+  let normalized = normalizeSpokenNumbers(raw.trim());
+  const replacements: Array<[RegExp, string]> = [
+    [/^(?:start|begin|resume)\s+(?:the\s+)?(?:playback|playing)\s*$/i, "play"],
+    [/^(?:pause|halt)(?:\s+(?:the\s+)?(?:playback|playing))?\s*$/i, "stop"],
+    [/^(?:start|begin)\s+(?:the\s+)?recording\s*$/i, "record"],
+    [/^(?:change|set)\s+(?:the\s+)?tempo\s+(?:at|to)\s+/i, "set tempo to "],
+    [/^(?:change|set)\s+(?:the\s+)?bpm\s+(?:at|to)\s+/i, "set tempo to "],
+    [/^(?:go to|switch to|focus on|choose)\s+(?:the\s+)?track\s+/i, "select track "],
+    [/^launch\s+(?:the\s+)?(scene|clip)\b/i, "trigger $1"],
+    [/^fire\s+(?:the\s+)?(scene|clip)\b/i, "trigger $1"],
+    [/^plug\s+in\s+(?:a\s+)?/i, "load "],
+    [/^silence\s+/i, "mute "],
+    [/^unsilence\s+/i, "unmute "],
+    [/^take\s+(.+?)\s+(?:out\s+of|off)\s+solo$/i, "unsolo $1"],
+    [/^take\s+(.+?)\s+out\s+of\s+mute$/i, "unmute $1"]
+  ];
+  for (const [pattern, replacement] of replacements) {
+    normalized = normalized.replace(pattern, replacement);
+  }
+  normalized = normalized.replace(/^((?:set\s+)?(?:tempo|bpm)\b.+?)\s+bpm$/i, "$1");
+  const turnedParameter = normalized.match(
+    /^turn\s+(?:the\s+)?(.+?)\s+(up|down)(\s+(?:on|in|with|of)\s+.+?)?\s+(by|to)\s+(.+)$/i
+  );
+  if (turnedParameter) {
+    normalized = `turn ${turnedParameter[2].toLowerCase()} ${turnedParameter[1]}${turnedParameter[3] ?? ""} ${turnedParameter[4]} ${turnedParameter[5]}`;
+  }
+  return { raw: normalized, normalized: normalized.toLowerCase() };
+};
 
 const splitClauses = (text: string): Clause[] => {
   const clauses: Clause[] = [];
@@ -190,18 +281,91 @@ const splitClauses = (text: string): Clause[] => {
   return clauses;
 };
 
-const parseTarget = (clause: Clause): TargetRef | undefined => {
+const normalizeEntityName = (value: string): string =>
+  value.toLowerCase().replace(/[_-]/g, " ").replace(/[^a-z0-9\s]/g, "").trim().replace(/\s+/g, " ");
+
+const editDistance = (left: string, right: string): number => {
+  let previous = Array.from({ length: right.length + 1 }, (_value, index) => index);
+  for (let i = 1; i <= left.length; i++) {
+    const current = [i];
+    for (let j = 1; j <= right.length; j++) {
+      current[j] = Math.min(
+        current[j - 1] + 1,
+        previous[j] + 1,
+        previous[j - 1] + (left[i - 1] === right[j - 1] ? 0 : 1)
+      );
+    }
+    previous = current;
+  }
+  return previous[right.length];
+};
+
+const matchContextTrack = (
+  name: string,
+  context: ParseContext
+): { name?: string; ambiguous: boolean } => {
+  const query = normalizeEntityName(name);
+  const tracks = context.tracks ?? [];
+  if (!query) return { ambiguous: false };
+  const exact = tracks.filter((track) => normalizeEntityName(track.name) === query);
+  if (exact.length === 1) return { name: exact[0].name, ambiguous: false };
+  if (exact.length > 1) return { ambiguous: true };
+  const partial = tracks.filter((track) => normalizeEntityName(track.name).includes(query));
+  if (partial.length === 1) return { name: partial[0].name, ambiguous: false };
+  if (partial.length > 1) return { ambiguous: true };
+  if (query.length < 4) return { ambiguous: false };
+
+  const ranked = tracks
+    .map((track) => ({
+      name: track.name,
+      distance: editDistance(query, normalizeEntityName(track.name)) /
+        Math.max(query.length, normalizeEntityName(track.name).length, 1)
+    }))
+    .sort((left, right) => left.distance - right.distance);
+  if (ranked[0]?.distance <= 0.25) {
+    if ((ranked[1]?.distance ?? 1) - ranked[0].distance >= 0.08) {
+      return { name: ranked[0].name, ambiguous: false };
+    }
+    return { ambiguous: true };
+  }
+  return { ambiguous: false };
+};
+
+const findContextTrack = (name: string, context: ParseContext): string | undefined =>
+  matchContextTrack(name, context).name;
+
+const findContextName = (name: string, candidates: readonly string[]): string | undefined => {
+  const query = normalizeEntityName(name);
+  const exact = candidates.find((candidate) => normalizeEntityName(candidate) === query);
+  if (exact) return exact;
+  if (query.length < 4) return undefined;
+  const ranked = candidates
+    .map((candidate) => ({
+      name: candidate,
+      distance: editDistance(query, normalizeEntityName(candidate)) /
+        Math.max(query.length, normalizeEntityName(candidate).length, 1)
+    }))
+    .sort((left, right) => left.distance - right.distance);
+  if (ranked[0]?.distance <= 0.2 && (ranked[1]?.distance ?? 1) - ranked[0].distance >= 0.08) {
+    return ranked[0].name;
+  }
+  return undefined;
+};
+
+const parseTarget = (clause: Clause, context: ParseContext = {}): TargetRef | undefined => {
   const target: TargetRef = {};
-  const trackMatch = clause.raw.match(
+  const trackClauseMatch = clause.raw.match(
     /track\s+"?([\w\s_-]+?)"?(?:\s+(?:to|named|for|with|in|on)\b|$)/i
   );
-  if (trackMatch) {
-    const rawTrack = trackMatch[1].trim();
-    const numeric = Number(rawTrack);
-    if (Number.isFinite(numeric)) {
-      target.track_name = String(numeric);
-    } else if (numberWords[rawTrack.toLowerCase()]) {
-      target.track_name = String(numberWords[rawTrack.toLowerCase()]);
+  if (trackClauseMatch) {
+    const rawTrack = trackClauseMatch[1].trim();
+    const numeric = parseTrackIndex(rawTrack);
+    const resolvedTrackMatch = matchContextTrack(rawTrack, context);
+    if (resolvedTrackMatch.ambiguous) return undefined;
+    if (resolvedTrackMatch.name) {
+      target.track_name = resolvedTrackMatch.name;
+    } else if (numeric) {
+      target.track_name = numeric;
     } else {
       target.track_name = rawTrack;
     }
@@ -228,17 +392,33 @@ const parseNumber = (value?: string): number | undefined => {
   return Number.isFinite(parsed) ? parsed : undefined;
 };
 
-const parseTrackReference = (text: string): TargetRef | undefined => {
+const parseTrackReference = (
+  text: string,
+  context: ParseContext = {},
+  implicitTarget?: TargetRef
+): TargetRef | undefined => {
   const phrase = text.trim().replace(/^(?:the|a|an)\s+/i, "").trim();
+  if (/^(?:it|that|this|selected|current)(?:\s+track)?$/i.test(phrase)) {
+    return implicitTarget ?? (context.selectedTrack ? { track_name: context.selectedTrack } : undefined);
+  }
   const trackFirst = phrase.match(/^track\s+"?([^"]+?)"?$/i);
   if (trackFirst) {
     const name = trackFirst[1].trim();
     if (!phrase.includes('"') && /\b(?:on|in|to|from|with|between|into|across|below|above|onto|and)\b/i.test(name)) return undefined;
-    if (parseTrackIndex(name)) return undefined;
+    const index = parseTrackIndex(name);
+    if (index) return { track_name: index };
+    const trackMatch = matchContextTrack(name, context);
+    if (trackMatch.ambiguous) return undefined;
+    if (trackMatch.name) return { track_name: trackMatch.name };
     return name ? { track_name: name } : undefined;
   }
-  const name = phrase.replace(/\s+track$/i, "").trim();
+  const name = phrase.replace(/\s+track$/i, "").trim().replace(/^"|"$/g, "");
   if (!phrase.includes('"') && /\b(?:on|in|to|from|with|between|into|across|below|above|onto|and)\b/i.test(name)) return undefined;
+  const index = parseTrackIndex(name);
+  if (index) return { track_name: index };
+  const trackMatch = matchContextTrack(name, context);
+  if (trackMatch.ambiguous) return undefined;
+  if (trackMatch.name) return { track_name: trackMatch.name };
   const normalized = name.toLowerCase().replace(/\s+/g, "_");
   const role = normalized === "vocals" ? "vocal" : normalized;
   if (roleValues.includes(role as Role)) return { role: role as Role };
@@ -261,10 +441,12 @@ const normalizePitchClass = (value?: string): PitchClass | undefined => {
 
 const parseTrackIndex = (value?: string): string | undefined => {
   if (!value) return undefined;
-  const normalized = value.trim().toLowerCase();
+  const normalized = value.trim().toLowerCase().replace(/-/g, " ");
   const numeric = Number(normalized);
-  if (Number.isFinite(numeric)) return String(numeric);
-  if (numberWords[normalized]) return String(numberWords[normalized]);
+  if (Number.isInteger(numeric) && numeric > 0) return String(numeric);
+  if (normalized in numberWords && numberWords[normalized] > 0) return String(numberWords[normalized]);
+  const spoken = parseNumberWords(normalized);
+  if (spoken !== undefined && spoken > 0) return String(spoken);
   return undefined;
 };
 
@@ -333,10 +515,78 @@ const parseTransport = (clause: Clause): Intent | null => {
   return null;
 };
 
-const parseStructure = (clause: Clause, context?: TargetRef): Intent | null => {
-  const resolve = (text: string) => /^it$/i.test(text.trim())
-    ? context
-    : parseTrackReference(text);
+const targetForSelectedTrack = (context: ParseContext, previousTarget?: TargetRef): TargetRef | undefined =>
+  previousTarget ?? (context.selectedTrack ? { track_name: context.selectedTrack } : undefined);
+
+const resolveContextTrack = (
+  target: TargetRef | undefined,
+  context: ParseContext
+): ParseContextTrack | undefined => {
+  if (!target) return undefined;
+  const tracks = context.tracks ?? [];
+  if (target.track_name) {
+    const index = parseTrackIndex(target.track_name);
+    if (index) {
+      const byIndex = tracks.find((track) => track.index === Number(index) - 1);
+      if (byIndex) return byIndex;
+    }
+    const knownName = findContextTrack(target.track_name, context);
+    if (knownName) return tracks.find((track) => normalizeEntityName(track.name) === normalizeEntityName(knownName));
+  }
+  if (target.role) {
+    const roleName = normalizeEntityName(target.role);
+    return tracks.find((track) => {
+      const trackName = normalizeEntityName(track.name);
+      return trackName === roleName || trackName.includes(roleName);
+    });
+  }
+  return undefined;
+};
+
+const findContextDevice = (
+  name: string | undefined,
+  target: TargetRef | undefined,
+  context: ParseContext
+): string | undefined => {
+  const track = resolveContextTrack(target, context);
+  const devices = track?.devices ?? [];
+  const query = normalizeEntityName(name ?? "");
+  const exact = devices.find((device) => normalizeEntityName(device) === query);
+  if (exact) return exact;
+  if (query.length >= 4) {
+    const ranked = devices
+      .map((device) => ({
+        name: device,
+        distance: editDistance(query, normalizeEntityName(device)) /
+          Math.max(query.length, normalizeEntityName(device).length, 1)
+      }))
+      .sort((left, right) => left.distance - right.distance);
+    if (ranked[0]?.distance <= 0.2 && (ranked[1]?.distance ?? 1) - ranked[0].distance >= 0.08) {
+      return ranked[0].name;
+    }
+  }
+  if (!name && devices.length === 1) return devices[0];
+  if (
+    context.selectedDevice &&
+    context.selectedTrack &&
+    track?.name === context.selectedTrack &&
+    (!name || /^(?:selected|current)\s+device$/i.test(name.trim()))
+  ) {
+    return context.selectedDevice;
+  }
+  return undefined;
+};
+
+const parseStructure = (
+  clause: Clause,
+  context: ParseContext,
+  previousTarget?: TargetRef
+): Intent | null => {
+  const resolve = (text: string) => parseTrackReference(
+    text,
+    context,
+    targetForSelectedTrack(context, previousTarget)
+  );
   const create = clause.raw.match(
     /^(?:create|add|new)\s+(?:(?:a|an)\s+)?(?:(audio|midi)\s+)?(?:(.+?)\s+track|track\s+(?:for\s+)?(.+))$/i
   );
@@ -346,6 +596,60 @@ const parseStructure = (clause: Clause, context?: TargetRef): Intent | null => {
       const type = create[1]?.toLowerCase() as "audio" | "midi" | undefined;
       return { domain: "structure", intent: { action: "create_track", role: role as Role, ...(type ? { type } : {}) } };
     }
+  }
+
+  const renameDevice = clause.raw.match(
+    /^rename\s+(?:the\s+)?device\s+"?(.+?)"?\s+(?:on|in)\s+(.+?)\s+to\s+"?(.+?)"?$/i
+  );
+  if (renameDevice) {
+    const target = resolve(renameDevice[2]);
+    const deviceName = renameDevice[1].trim().replace(/^"|"$/g, "");
+    const name = renameDevice[3].trim().replace(/^"|"$/g, "");
+    if (!target || !deviceName || !name) return null;
+    return {
+      domain: "structure",
+      intent: { action: "rename_device", target, device_name: findContextDevice(deviceName, target, context) ?? deviceName, name }
+    };
+  }
+
+  const deviceAction = clause.raw.match(
+    /^(select|choose|focus|delete|remove)\s+(?:the\s+)?device\s+"?(.+?)"?(?:\s+(?:on|in)\s+(.+))?$/i
+  );
+  if (deviceAction) {
+    const verb = deviceAction[1].toLowerCase();
+    const target = deviceAction[3]
+      ? resolve(deviceAction[3])
+      : targetForSelectedTrack(context, previousTarget);
+    const deviceName = deviceAction[2].trim().replace(/^"|"$/g, "");
+    if (!target || !deviceName) return null;
+    const resolvedDevice = findContextDevice(deviceName, target, context) ?? deviceName;
+    const action = verb === "select" || verb === "choose" || verb === "focus"
+      ? "select_device"
+      : "delete_device";
+    return {
+      domain: "structure",
+      intent: {
+        action,
+        target,
+        device_name: resolvedDevice
+      }
+    };
+  }
+
+  const toggle = clause.raw.match(/^(?:toggle|flip)\s+(mute|solo|arm)\s+(.+)$/i);
+  if (toggle) {
+    const target = resolve(toggle[2]);
+    const track = resolveContextTrack(target, context);
+    if (!target || !track) return null;
+    const property = toggle[1].toLowerCase() as "mute" | "solo" | "arm";
+    const current = track[property];
+    if (current === undefined) return null;
+    const action = property === "mute"
+      ? current ? "unmute" : "mute"
+      : property === "solo"
+        ? current ? "unsolo" : "solo"
+        : current ? "disarm_track" : "arm_track";
+    return { domain: "structure", intent: { action, target } };
   }
 
   const unary = clause.raw.match(/^(select|arm|disarm|mute|unmute|un-mute|solo|unsolo|un-solo|remove|delete)\s+(.+)$/i);
@@ -380,22 +684,22 @@ const parseStructure = (clause: Clause, context?: TargetRef): Intent | null => {
     const target = resolve(load[2]);
     const device = load[1].replace(/\s+(?:instrument|effect)$/i, "").replace(/^"|"$/g, "").trim();
     const explicitKind = load[1].match(/\s+(instrument|effect)$/i)?.[1].toLowerCase();
-    const kind = explicitKind === "instrument" || explicitKind === "effect" ? explicitKind
-      : /^(?:reverb|delay|compressor|eq|chorus|flanger|phaser|distortion)$/i.test(device) ? "effect"
-      : /^(?:piano|synth|organ|drum kit|guitar)$/i.test(device) ? "instrument"
-      : undefined;
-    if (!target || !device || !kind) return null;
+    const deviceRole = device.toLowerCase().replace(/\s+/g, "_");
+    const kind = explicitKind === "instrument" || explicitKind === "effect"
+      ? explicitKind
+      : roleValues.includes(deviceRole as Role) ? "instrument" : "effect";
+    if (!target || !device) return null;
     return { domain: "structure", intent: { action: "load_device", target, device, kind } };
   }
   return null;
 };
 
-const parseMusic = (clause: Clause): Intent | null => {
+const parseMusic = (clause: Clause, context: ParseContext, previousTarget?: TargetRef): Intent | null => {
   const pitch = (value: string) => value[0].toUpperCase() + value.slice(1);
   const addNote = clause.raw.match(
     /^add\s+notes?\s+([a-g](?:#|b)?\d)\s+at\s+(?:beat\s+)?(-?\d+(?:\.\d+)?)\s+for\s+(\d+(?:\.\d+)?)\s+beats?\s+(?:to|on|in|into)\s+(.+)$/i
   );
-  const addTarget = addNote ? parseTrackReference(addNote[4]) : undefined;
+  const addTarget = addNote ? parseTrackReference(addNote[4], context, previousTarget) : undefined;
   if (addNote && addTarget) {
     return {
       domain: "music",
@@ -416,7 +720,7 @@ const parseMusic = (clause: Clause): Intent | null => {
   const removeNote = clause.raw.match(
     /^remove\s+notes?\s+([a-g](?:#|b)?\d)\s+(?:from|in|on)\s+(.+)$/i
   );
-  const removeTarget = removeNote ? parseTrackReference(removeNote[2]) : undefined;
+  const removeTarget = removeNote ? parseTrackReference(removeNote[2], context, previousTarget) : undefined;
   if (removeNote && removeTarget) {
     return {
       domain: "music",
@@ -427,7 +731,7 @@ const parseMusic = (clause: Clause): Intent | null => {
   const editNote = clause.raw.match(
     /^edit\s+notes?\s+([a-g](?:#|b)?\d)\s+(?:in|on)\s+(.+?)\s+((?:set|transpose|quantize|humanize)\b.+)$/i
   );
-  const target = editNote ? parseTrackReference(editNote[2]) : undefined;
+  const target = editNote ? parseTrackReference(editNote[2], context, previousTarget) : undefined;
   if (editNote && target) {
     const operationText = editNote[3].toLowerCase();
     const operations = [
@@ -477,13 +781,13 @@ const parseMusic = (clause: Clause): Intent | null => {
   }
 
   const quantize = clause.raw.match(/^quantize\s+(.+?)(?:\s+(?:strength|amount)\s+(0(?:\.\d+)?|1(?:\.0+)?))?$/i);
-  const quantizeTarget = quantize ? parseTrackReference(quantize[1]) : undefined;
+  const quantizeTarget = quantize ? parseTrackReference(quantize[1], context, previousTarget) : undefined;
   if (quantize && quantizeTarget) {
     const strength = parseNumber(quantize[2]) ?? 0.8;
     return { domain: "music", intent: { action: "quantize", target: quantizeTarget, strength } };
   }
   const transpose = clause.raw.match(/^transpose\s+(.+?)\s+(?:by\s+)?(-?\d+)(?:\s+semitones?)?$/i);
-  const transposeTarget = transpose ? parseTrackReference(transpose[1]) : undefined;
+  const transposeTarget = transpose ? parseTrackReference(transpose[1], context, previousTarget) : undefined;
   if (transpose && transposeTarget) {
     return { domain: "music", intent: { action: "transpose", target: transposeTarget, semitones: Number(transpose[2]) } };
   }
@@ -501,7 +805,7 @@ const parseMusic = (clause: Clause): Intent | null => {
   return null;
 };
 
-const parseHarmony = (clause: Clause): Intent | null => {
+const parseHarmony = (clause: Clause, context: ParseContext, previousTarget?: TargetRef): Intent | null => {
   const setKey = clause.normalized.match(/^set\s+key\s+([a-g](?:#|b)?)(?:\s+([a-z_]+))?$/);
   if (setKey) {
     const scale = (setKey[2] as ScaleType | undefined) ?? "major";
@@ -514,7 +818,7 @@ const parseHarmony = (clause: Clause): Intent | null => {
     };
   }
   const suffix = clause.raw.match(/\s+(?:on|in)\s+(.+)$/i);
-  const target = suffix ? parseTrackReference(suffix[1]) : undefined;
+  const target = suffix ? parseTrackReference(suffix[1], context, previousTarget) : undefined;
   if (suffix && !target) return null;
   const raw = suffix ? clause.raw.slice(0, suffix.index) : clause.raw;
   const normalized = raw.toLowerCase();
@@ -570,11 +874,18 @@ type ParameterSeriesDomain =
   | "instrumentation"
   | "time_point";
 
-const parseParameterSeries = (clause: Clause, domain: ParameterSeriesDomain): Intent | null => {
+const parseParameterSeries = (
+  clause: Clause,
+  domain: ParameterSeriesDomain,
+  context: ParseContext,
+  previousTarget?: TargetRef
+): Intent | null => {
   const domainText = domain.replace("_", " ");
   if (!new RegExp(`^(?:set|transform|map) ${domainText}\\b`).test(clause.normalized)) return null;
   const targetSuffix = clause.normalized.match(/\s+(?:on|in)\s+(.+)$/);
-  const target = targetSuffix ? parseTrackReference(targetSuffix[1]) : undefined;
+  const target = targetSuffix
+    ? parseTrackReference(targetSuffix[1], context, previousTarget)
+    : targetForSelectedTrack(context, previousTarget);
   if (targetSuffix && !target) return null;
   const normalized = targetSuffix
     ? clause.normalized.slice(0, targetSuffix.index)
@@ -625,9 +936,11 @@ const parseParameterSeries = (clause: Clause, domain: ParameterSeriesDomain): In
   return null;
 };
 
-const parseRhythm = (clause: Clause): Intent | null => {
+const parseRhythm = (clause: Clause, context: ParseContext, previousTarget?: TargetRef): Intent | null => {
   const suffix = clause.raw.match(/\s+(?:on|in)\s+(.+)$/i);
-  const target = suffix ? parseTrackReference(suffix[1]) : undefined;
+  const target = suffix
+    ? parseTrackReference(suffix[1], context, previousTarget)
+    : targetForSelectedTrack(context, previousTarget);
   if (suffix && !target) return null;
   const raw = suffix ? clause.raw.slice(0, suffix.index) : clause.raw;
   const normalized = raw.toLowerCase();
@@ -662,24 +975,29 @@ const parseRhythm = (clause: Clause): Intent | null => {
   return null;
 };
 
-const parsePerformance = (clause: Clause): Intent | null => {
+const parsePerformance = (clause: Clause, context: ParseContext, previousTarget?: TargetRef): Intent | null => {
   const scene = clause.raw.match(/^trigger\s+scene\s+"?([\w\s_-]+)"?$/i);
   if (scene) {
-    return { domain: "performance", intent: { action: "trigger_scene", scene_name: scene[1].trim() } };
+    const name = scene[1].trim();
+    const resolved = findContextName(name, (context.scenes ?? []).map(({ name: sceneName }) => sceneName));
+    return { domain: "performance", intent: { action: "trigger_scene", scene_name: resolved ?? name } };
   }
   const clip = clause.raw.match(/^trigger\s+clip\s+"?([^"]+?)"?\s+(?:on|in)\s+(.+)$/i);
-  const clipTarget = clip ? parseTrackReference(clip[2]) : undefined;
+  const clipTarget = clip ? parseTrackReference(clip[2], context, previousTarget) : undefined;
   if (clip && clipTarget) {
+    const name = clip[1].trim();
+    const track = resolveContextTrack(clipTarget, context);
+    const resolved = findContextName(name, (track?.clips ?? []).filter((clipName): clipName is string => !!clipName));
     return {
       domain: "performance",
-      intent: { action: "trigger_clip", clip_name: clip[1].trim(), target: clipTarget }
+      intent: { action: "trigger_clip", clip_name: resolved ?? name, target: clipTarget }
     };
   }
   return null;
 };
 
-const parseAnalysis = (clause: Clause): Intent | null => {
-  const target = parseTarget(clause);
+const parseAnalysis = (clause: Clause, context: ParseContext): Intent | null => {
+  const target = parseTarget(clause, context);
   const summarize = clause.normalized.match(/^summarize\b/);
   if (summarize) {
     const detail = /\bdetail(?:ed)?\b/.test(clause.normalized)
@@ -717,9 +1035,13 @@ const parseAnalysis = (clause: Clause): Intent | null => {
   return null;
 };
 
-const parseParameters = (clause: Clause): Intent | null => {
+const parseParameters = (
+  clause: Clause,
+  context: ParseContext,
+  previousTarget?: TargetRef
+): Intent | null => {
   const match = clause.raw.trim().match(
-    /^(increase|decrease|raise|lower|reduce|set|turn up|turn down)\s+(?:the\s+)?(.+?)\s+(by|to)\s+(-?\d+(?:\.\d+)?)\s*(db|hz|ms|%)?$/i
+    /^(increase|decrease|raise|lower|reduce|set|turn up|turn down)\s+(?:the\s+)?(.+?)\s+(by|to)\s+(-?\d+(?:\.\d+)?)\s*(db|d\s?b|decibels?|hz|hertz|ms|msecs?|milliseconds?|%|percent(?:age)?)?$/i
   );
   if (!match) return null;
   const verb = match[1].toLowerCase();
@@ -729,30 +1051,63 @@ const parseParameters = (clause: Clause): Intent | null => {
   if (action !== "set" && Number(match[4]) <= 0) return null;
 
   const parts = match[2].split(/\s+(?:on|in|with|of)\s+/i).map((part) => part.trim());
-  if (parts.length < 2 || parts.length > 3) return null;
-  const track = parseTrackReference(parts[parts.length - 1]);
-  if (!track) return null;
+  if (parts.length > 3) return null;
   const parameter = parts[0].replace(/^the\s+/i, "").replace(/\s+parameter$/i, "").trim();
-  const device = parts.length === 3
-    ? parts[1].replace(/^the\s+/i, "").replace(/\s+device$/i, "").trim()
-    : undefined;
-  if (!parameter || (parts.length === 3 && !device)) return null;
+  if (!parameter) return null;
+  if (/^(?:tempo|bpm|time signature|loop|record|playback|key|scale|groove)$/i.test(parameter)) return null;
+
+  let track: TargetRef | undefined;
+  let device: string | undefined;
+  if (parts.length === 3) {
+    track = parseTrackReference(parts[2], context, previousTarget);
+    device = parts[1].replace(/^the\s+/i, "").replace(/\s+device$/i, "").trim();
+  } else if (parts.length === 2) {
+    track = parseTrackReference(parts[1], context, previousTarget);
+    if (!track) {
+      track = targetForSelectedTrack(context, previousTarget);
+      const location = parts[1].replace(/^the\s+/i, "").replace(/\s+device$/i, "").trim();
+      device = findContextDevice(location, track, context) ?? (
+        /^(?:selected|current)\s+device$/i.test(location) ? context.selectedDevice ?? undefined : location
+      );
+    }
+  } else {
+    track = targetForSelectedTrack(context, previousTarget);
+  }
+  if (!track) return null;
+
+  const mixerParameter = /^(?:volume|pan|panning|send(?:\s+\d+)?)$/i.test(parameter);
+  if (!device && !mixerParameter) {
+    device = findContextDevice(undefined, track, context);
+  }
+  if (!device && !mixerParameter) return null;
+  if (device) device = findContextDevice(device, track, context) ?? device;
+
   const target: ParametersTarget = {
     ...track,
     parameter_name: parameter,
     ...(device ? { device_name: device } : {})
   };
-  const unit = match[5]?.toLowerCase() as "db" | "hz" | "ms" | "%" | undefined;
+  const rawUnit = match[5]?.toLowerCase().replace(/\s+/g, "");
+  const unit = rawUnit
+    ? /^(?:db|decibels?)$/.test(rawUnit) ? "db"
+      : /^(?:hz|hertz)$/.test(rawUnit) ? "hz"
+        : /^(?:ms|msecs?|milliseconds?)$/.test(rawUnit) ? "ms"
+          : "%"
+    : undefined;
   return {
     domain: "parameters",
     intent: { action, target, amount: Number(match[4]), ...(unit ? { unit } : {}) }
   };
 };
 
-const parseTimbre = (clause: Clause): Intent | null => {
+const parseTimbre = (
+  clause: Clause,
+  context: ParseContext,
+  previousTarget?: TargetRef
+): Intent | null => {
   const match = clause.raw.match(/^make\s+(.+?)\s+((?:(?:more|less)\s+)?[a-z]+(?:\s+(?:and\s+)?[a-z]+)*)(?:\s+by\s+(\d+(?:\.\d+)?))?$/i);
   if (!match) return null;
-  const target = parseTrackReference(match[1]);
+  const target = parseTrackReference(match[1], context, previousTarget);
   if (!target) return null;
   const words = match[2].toLowerCase().split(/\s+/);
   if (words.some((word) => !["and", "more", "less"].includes(word) && !timbreAdjectives[word])) return null;
@@ -784,31 +1139,102 @@ const parseTimbre = (clause: Clause): Intent | null => {
   };
 };
 
-const parseClause = (clause: Clause, context?: TargetRef): Intent | null => {
+const parseClause = (
+  clause: Clause,
+  context: ParseContext,
+  previousTarget?: TargetRef
+): Intent | null => {
   const unquoted = clause.normalized.replace(/"[^"]*"/g, "");
   if (!/^(?:query|describe|summarize)\b/.test(unquoted) &&
       /\b(?:across|between|below|above)\b/.test(unquoted)) return null;
-  const parameter = parseParameters(clause);
+  const parameter = parseParameters(clause, context, previousTarget);
   if (parameter) return parameter;
   if (/^(?:increase|decrease|raise|lower|reduce|turn up|turn down)\b/i.test(clause.normalized)) return null;
   if (/^(?:move|route|copy)\b/i.test(clause.normalized)) return null;
-  const music = parseMusic(clause);
+  const music = parseMusic(clause, context, previousTarget);
   if (music) return music;
-  const structure = parseStructure(clause, context);
+  const structure = parseStructure(clause, context, previousTarget);
   if (structure) return structure;
   if (/^(?:create|add|new|select|arm|disarm|mute|unmute|un-mute|solo|unsolo|un-solo|rename|name|delete|remove|duplicate|load|insert)\b/i.test(clause.normalized)) return null;
   return parseTransport(clause) ||
-  parseHarmony(clause) ||
-  parseParameterSeries(clause, "pitch") ||
-  parseParameterSeries(clause, "duration") ||
-  parseParameterSeries(clause, "dynamics") ||
-  parseParameterSeries(clause, "articulation") ||
-  parseParameterSeries(clause, "instrumentation") ||
-  parseParameterSeries(clause, "time_point") ||
-  parseRhythm(clause) ||
-  parsePerformance(clause) ||
-  parseAnalysis(clause) ||
-  parseTimbre(clause);
+  parseHarmony(clause, context, previousTarget) ||
+  parseParameterSeries(clause, "pitch", context, previousTarget) ||
+  parseParameterSeries(clause, "duration", context, previousTarget) ||
+  parseParameterSeries(clause, "dynamics", context, previousTarget) ||
+  parseParameterSeries(clause, "articulation", context, previousTarget) ||
+  parseParameterSeries(clause, "instrumentation", context, previousTarget) ||
+  parseParameterSeries(clause, "time_point", context, previousTarget) ||
+  parseRhythm(clause, context, previousTarget) ||
+  parsePerformance(clause, context, previousTarget) ||
+  parseAnalysis(clause, context) ||
+  parseTimbre(clause, context, previousTarget);
+};
+
+const clarificationFor = (clause: Clause, context: ParseContext): string | undefined => {
+  const text = clause.normalized;
+  if (/^(?:create|add|new)\s+(?:(?:a|an)\s+)?(?:(?:audio|midi)\s+)?track$/.test(text)) {
+    return "Which track role should I create? For example, 'create MIDI bass track'.";
+  }
+  if (/^(?:mute|unmute|un-mute|solo|unsolo|un-solo|arm|disarm|select|remove|delete|duplicate)$/.test(text)) {
+    return "Which track should I use?";
+  }
+  const toggle = text.match(/^(?:toggle|flip)\s+(mute|solo|arm)(?:\s+(.+))?$/);
+  if (toggle && !toggle[2]) return "Which track should I toggle?";
+  const toggleTarget = toggle?.[2] ? parseTrackReference(toggle[2], context) : undefined;
+  const toggleTrack = resolveContextTrack(toggleTarget, context);
+  if (toggle && toggleTrack?.[toggle[1] as "mute" | "solo" | "arm"] === undefined) {
+    return "I need the current session state to toggle that track safely.";
+  }
+  if (/^(?:load|add|insert)\s+.+$/i.test(text) && !/\b(?:on|onto|in|into|to)\b/.test(text)) {
+    return "Which track should I load that device onto?";
+  }
+  if (/^(?:increase|decrease|raise|lower|reduce|set|turn up|turn down)\b/.test(text) &&
+      !/\b(?:by|to)\s+-?\d+(?:\.\d+)?/.test(text)) {
+    return "What amount should I use? Include a value and unit, such as 'by 2 dB'.";
+  }
+  const parameterChange = text.match(
+    /^(?:increase|decrease|raise|lower|reduce|set|turn up|turn down)\s+(?:the\s+)?(.+?)\s+(?:by|to)\s+-?\d+(?:\.\d+)?(?:\s*(?:db|d\s?b|decibels?|hz|hertz|ms|msecs?|milliseconds?|%|percent(?:age)?))?$/i
+  );
+  if (parameterChange) {
+    const parts = parameterChange[1].split(/\s+(?:on|in|with|of)\s+/i).map((part) => part.trim());
+    const parameter = parts[0].replace(/^the\s+/i, "").replace(/\s+parameter$/i, "").trim();
+    if (!/^(?:volume|pan|panning|send(?:\s+\d+)?)$/i.test(parameter) && parts.length < 3) {
+      const target = parts.length === 2
+        ? parseTrackReference(parts[1], context) ?? targetForSelectedTrack(context)
+        : targetForSelectedTrack(context);
+      if (!target) return "Which track should I adjust? Include the device and parameter, such as 'Compressor attack'.";
+      if (!findContextDevice(undefined, target, context)) {
+        return "Which device should I adjust? Name it, for example 'Compressor'.";
+      }
+    }
+  }
+  if (/^(?:set\s+)?(?:tempo|bpm)$/.test(text)) {
+    return "What tempo should I set?";
+  }
+  if (/^(?:trigger|launch|fire)\s+scene$/.test(text)) {
+    return "Which scene should I trigger?";
+  }
+  if (/^(?:trigger|launch|fire)\s+clip$/.test(text)) {
+    return "Which clip and track should I trigger?";
+  }
+  if (/^(?:trigger|launch|fire)\s+clip\s+.+$/i.test(text) && !/\b(?:on|in)\b/.test(text)) {
+    return "Which track contains that clip?";
+  }
+  return undefined;
+};
+
+const targetFromIntent = (intent: Intent): TargetRef | undefined => {
+  if (intent.domain === "structure") {
+    if (intent.intent.action === "create_track") return { role: intent.intent.role };
+    if (intent.intent.action === "duplicate_track" || intent.intent.action === "remove_track") return undefined;
+    return intent.intent.target;
+  }
+  if (intent.domain === "parameters") {
+    const { role, role_detail, track_name, track_id } = intent.intent.target;
+    return { role, role_detail, track_name, track_id };
+  }
+  if ("target" in intent.intent) return intent.intent.target;
+  return undefined;
 };
 
 const omitUndefined = <T>(value: T): T => {
@@ -825,10 +1251,16 @@ const omitUndefined = <T>(value: T): T => {
   return value;
 };
 
-export const parseTextToIntents = (text: string): ParseResult => {
+export const parseTextToIntents = (text: string, context: ParseContext = {}): ParseResult => {
   const intents: Intent[] = [];
   const errors: string[] = [];
-  let context: TargetRef | undefined;
+  const clarifications: string[] = [];
+  const previousIntent = context.previousIntent;
+  const previousIntentRemovedTarget = previousIntent?.domain === "structure" &&
+    (previousIntent.intent.action === "duplicate_track" || previousIntent.intent.action === "remove_track");
+  let previousTarget: TargetRef | undefined = previousIntentRemovedTarget
+    ? undefined
+    : targetForSelectedTrack(context, previousIntent ? targetFromIntent(previousIntent) : undefined);
 
   if ((text.match(/"/g)?.length ?? 0) % 2 !== 0) {
     return { intents: [], errors: ["Unclosed quotation mark"] };
@@ -839,30 +1271,38 @@ export const parseTextToIntents = (text: string): ParseResult => {
     return { intents: [], errors: ["Incomplete command after conjunction"] };
   }
   for (const clause of splitClauses(text)) {
-    const parsed = parseClause(clause, context);
+    const normalizedClause = normalizeClause(clause.raw);
+    const parsed = parseClause(normalizedClause, context, previousTarget);
     if (!parsed) {
-      errors.push(`Unrecognized intent: "${clause.raw.trim()}"`);
-      context = undefined;
+      const clarification = clarificationFor(normalizedClause, context);
+      if (clarification) clarifications.push(clarification);
+      else errors.push(`Unrecognized intent: "${clause.raw.trim()}"`);
       continue;
     }
 
     const validation = IntentSchema.safeParse(parsed);
     if (!validation.success) {
       errors.push(`Invalid intent from clause: "${clause.raw.trim()}"`);
-      context = undefined;
       continue;
     }
 
     intents.push(omitUndefined(validation.data));
-    context = parsed.domain === "structure" &&
-      ["select_track", "arm_track", "disarm_track", "mute", "unmute", "solo", "unsolo"].includes(parsed.intent.action) &&
-      "target" in parsed.intent ? parsed.intent.target : undefined;
+    if (parsed.domain === "structure" &&
+        (parsed.intent.action === "duplicate_track" || parsed.intent.action === "remove_track")) {
+      previousTarget = undefined;
+    } else if (parsed.domain === "structure" && parsed.intent.action === "rename_track") {
+      previousTarget = { track_name: parsed.intent.name };
+    } else {
+      previousTarget = targetFromIntent(parsed) ?? previousTarget;
+    }
   }
 
-  return {
-    intents: errors.length ? [] : intents,
-    errors: errors.length ? errors : undefined
+  const result: ParseResult = {
+    intents: errors.length || clarifications.length ? [] : intents,
+    errors: errors.length ? errors : undefined,
+    ...(clarifications.length ? { clarifications } : {})
   };
+  return result;
 };
 
 export const supportedDomains: Domain[] = [
