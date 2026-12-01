@@ -107,8 +107,11 @@ const { valid } = validateAndNormalize(result.intents);
 
 Mantra Engine does not own or define a transport protocol. The frontend's `DawSocket`
 sends `intent` requests to the Remote Script, which responds with `ack`, `result`,
-`error`, or `pong` messages. The acknowledgement contains the IDs assigned to the
-accepted intents; each result uses the matching ID for correlation.
+`error`, `pong`, or `state` messages. The acknowledgement contains the IDs assigned to the
+accepted intents; each result uses the matching ID for correlation. The Remote Script also
+pushes a `state` message on connect and after every executed batch, with a snapshot of the
+current Ableton session (tracks, scenes, selection, transport) so the frontend always
+reflects what Live is doing.
 
 **Client → Server**:
 ```json
@@ -136,6 +139,23 @@ accepted intents; each result uses the matching ID for correlation.
   "type": "error",
   "code": "BAD_REQUEST",
   "message": "..."
+}
+{
+  "type": "state",
+  "state": {
+    "tracks": [{"index": 0, "name": "Bass", "mute": false, "solo": false, "arm": false,
+                "volume": 0.0, "devices": ["Compressor"], "clips": ["Verse", null]}],
+    "return_tracks": [{"index": 0, "name": "Reverb"}],
+    "master": {"volume": 0.0},
+    "scenes": [{"index": 0, "name": "Intro"}],
+    "selected_track": "Bass",
+    "selected_device": "Compressor",
+    "tempo": 120.0,
+    "time_signature": "4/4",
+    "is_playing": false,
+    "record_mode": false,
+    "loop": false
+  }
 }
 ```
 
