@@ -108,10 +108,35 @@ const { valid } = validateAndNormalize(result.intents);
 Mantra Engine does not own or define a transport protocol. The frontend's `DawSocket`
 sends `intent` requests to the Remote Script, which responds with `ack`, `result`,
 `error`, `pong`, or `state` messages. The acknowledgement contains the IDs assigned to the
-accepted intents; each result uses the matching ID for correlation. The Remote Script also
-pushes a `state` message on connect and after every executed batch, with a snapshot of the
-current Ableton session (tracks, scenes, selection, transport) so the frontend always
-reflects what Live is doing.
+accepted intents; each result uses the matching ID for correlation. The Remote Script sends a
+`state` snapshot on connect and after each batch, and checks for independent Live changes on
+the main thread every 250 ms. Only changed snapshots are sent. Disconnects invalidate the
+frontend snapshot; a reconnect sends a fresh one. Commands are rejected with a retry message
+until a valid snapshot is applied. A `state` message with `state: null` or malformed state
+blocks commands and reports a synchronization error.
+
+The snapshot retains the existing track and scene fields for parsing. `session_id` and the
+`entities` array describe tracks (including returns and master), devices, rack chains,
+parameters, clip slots, session and arrangement clips, take lanes, scenes, cue points and
+browser items. Each entity has an `id`, `type`, `name`, `parent_id` and zero-based `index`.
+Tracks identify group membership, slots reference their scene, clips and slots report playback
+and trigger state, and cue points report their beat position. `visible_track_ids` preserves
+Live's visible track order for target reconciliation. Selected IDs are null unless the
+corresponding entity is present. Browser items include their URI and loadability.
+
+Entity IDs are scoped to the running remote script, not persistent Live Set IDs. Their stability
+depends on Live object identity, including whether Live reuses object pointers between polls;
+browser items with a URI use their URI and parent. A referenced track or device is retained
+across unrelated changes and renamed by ID; missing or ambiguous references cannot fall back
+to the current selection.
+
+Browser traversal is cached until Live reports a browser full refresh or the client reconnects.
+The rest of the session is polled; changes that happen entirely between polls can be missed.
+Socket writes run on a worker with a bounded queue; a slow client is disconnected rather than
+blocking Live's main thread. Full snapshot construction and JSON serialization still run on
+the main thread. Real-Live API behavior, browser refresh notifications and performance have not
+yet been validated. Parameter and volume values that are not finite are represented as strings
+such as `"-inf"`.
 
 **Client → Server**:
 ```json
@@ -122,7 +147,7 @@ reflects what Live is doing.
 }
 ```
 
-**Server → Client**:
+**Server → Client** (the state entity list below is abbreviated):
 ```json
 {
   "type": "ack",
@@ -143,6 +168,14 @@ reflects what Live is doing.
 {
   "type": "state",
   "state": {
+    "session_id": "session-id",
+    "visible_track_ids": ["track-id"],
+    "entities": [
+      {"id": "track-id", "type": "track", "name": "Bass", "parent_id": "session-id",
+       "index": 0, "kind": "midi"},
+      {"id": "device-id", "type": "device", "name": "Compressor", "parent_id": "track-id",
+       "index": 0, "kind": "Compressor"}
+    ],
     "tracks": [{"index": 0, "name": "Bass", "mute": false, "solo": false, "arm": false,
                 "volume": 0.0, "devices": ["Compressor"], "clips": ["Verse", null]}],
     "return_tracks": [{"index": 0, "name": "Reverb"}],
@@ -150,6 +183,8 @@ reflects what Live is doing.
     "scenes": [{"index": 0, "name": "Intro"}],
     "selected_track": "Bass",
     "selected_device": "Compressor",
+    "selected_track_id": "track-id",
+    "selected_device_id": "device-id",
     "tempo": 120.0,
     "time_signature": "4/4",
     "is_playing": false,
