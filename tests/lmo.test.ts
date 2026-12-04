@@ -1,0 +1,259 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { MantraEngine } from "../src/index.js";
+
+const state = (overrides: Record<string, unknown> = {}) => ({
+  session_id: "session",
+  visible_track_ids: ["bass", "lead"],
+  entities: [
+    { id: "bass", type: "track", name: "Bass", parent_id: "session", index: 0 },
+    { id: "lead", type: "track", name: "Lead", parent_id: "session", index: 1 },
+    { id: "rack", type: "device", name: "Rack", parent_id: "bass", index: 0 },
+    { id: "chain", type: "chain", name: "Chain", parent_id: "rack", index: 0 },
+    { id: "synth", type: "device", name: "Synth", parent_id: "chain", index: 0 },
+    { id: "eq", type: "device", name: "EQ", parent_id: "bass", index: 1 },
+    { id: "cutoff", type: "parameter", name: "Cutoff", parent_id: "synth", index: 0,
+      display_value: 1000, is_quantized: false },
+    { id: "eq-cutoff", type: "parameter", name: "Cutoff", parent_id: "eq", index: 0,
+      display_value: 200, is_quantized: false },
+  ],
+  tracks: [
+    { index: 0, name: "Bass", devices: ["Rack"], clips: [], mute: false, solo: false, arm: false },
+    { index: 1, name: "Lead", devices: [], clips: [], mute: false, solo: false, arm: false },
+  ],
+  scenes: [],
+  selected_track: "Bass",
+  selected_track_id: "bass",
+  selected_device: "Synth",
+  selected_device_id: "synth",
+  selected_scene_id: null,
+  selected_clip_id: null,
+  ...overrides,
+});
+
+test("initializes LMO from the Live selection and retains authoritative nested identity across renames", () => {
+  const engine = new MantraEngine();
+  engine.syncLiveState(state());
+
+  assert.equal(engine.lastMusicalObject?.reference.entityId, "synth");
+  assert.deepEqual(engine.lastMusicalObject?.ancestors.map(({ entityId }) => entityId), [
+    "chain", "rack", "bass",
+  ]);
+
+  engine.syncLiveState(state({
+    entities: state().entities.map((entity) =>
+      entity.id === "synth" ? { ...entity, name: "Wavetable", index: 1 } : entity),
+    selected_device: "Wavetable",
+  }));
+  assert.equal(engine.lastMusicalObject?.reference.entityId, "synth");
+  assert.equal(engine.lastMusicalObject?.name, "Wavetable");
+});
+
+test("updates LMO only after successful execution and resolves parameter identity", () => {
+  const engine = new MantraEngine();
+  engine.syncLiveState(state());
+
+  const parsed = engine.parseText("increase cutoff");
+  assert.equal(parsed.intents.length, 1);
+  engine.recordExecution(parsed.intents[0], "error");
+  assert.equal(engine.lastMusicalObject?.reference.entityId, "synth");
+
+  engine.recordExecution(parsed.intents[0], "ok");
+  assert.equal(engine.lastMusicalObject?.reference.entityId, "cutoff");
+  assert.equal(engine.lastMusicalObject?.reference.parent?.entityId, "synth");
+});
+
+test("Live selection changes supersede command context and stale objects are invalidated", () => {
+  const engine = new MantraEngine();
+  engine.syncLiveState(state());
+
+  const mute = engine.parseText("mute Bass").intents[0];
+  engine.recordExecution(mute, "ok");
+  assert.equal(engine.lastMusicalObject?.reference.entityId, "bass");
+
+  engine.syncLiveState(state({
+    selected_track: "Lead",
+    selected_track_id: "lead",
+    selected_device: null,
+    selected_device_id: null,
+  }));
+  assert.equal(engine.lastMusicalObject?.reference.entityId, "lead");
+
+  engine.syncLiveState(state({
+    entities: state().entities.filter((entity) => entity.id !== "lead"),
+    visible_track_ids: ["bass"],
+    tracks: [state().tracks[0]],
+    selected_track: "Lead",
+    selected_track_id: "lead",
+    selected_device: null,
+    selected_device_id: null,
+  }));
+  assert.equal(engine.lastMusicalObject, null);
+});
+
+test("an explicit target overrides prior LMO context", () => {
+  const engine = new MantraEngine();
+  engine.syncLiveState(state());
+  engine.recordExecution(engine.parseText("mute Bass").intents[0], "ok");
+
+  const explicit = engine.parseText("mute Lead");
+  assert.deepEqual(explicit.intents[0], {
+    domain: "structure",
+    intent: { action: "mute", target: { track_name: "Lead" } },
+  });
+  engine.recordExecution(explicit.intents[0], "ok");
+  assert.equal(engine.lastMusicalObject?.reference.entityId, "lead");
+});
+
+test("blocks contextual commands during execution and invalidates hidden LMO targets", () => {
+  const engine = new MantraEngine();
+  engine.syncLiveState(state({ selected_device: null, selected_device_id: null }));
+
+  const create = engine.parseText("create midi synth track").intents;
+  engine.beginExecution(create);
+  assert.deepEqual(engine.parseText("solo it").clarifications, [
+    "That action is still running. Please retry after Live synchronizes.",
+  ]);
+  assert.deepEqual(engine.parseText("launch it").clarifications, [
+    "That action is still running. Please retry after Live synchronizes.",
+  ]);
+  engine.cancelPendingExecutions(create);
+
+  engine.syncLiveState(state({ visible_track_ids: ["lead"] }));
+  assert.equal(engine.lastMusicalObject, null);
+  assert.deepEqual(engine.parseText("solo it").clarifications, [
+    "Which track or device should I use?",
+  ]);
+});
+
+test("resolves loaded devices after Live synchronizes the successful operation", () => {
+  const engine = new MantraEngine();
+  engine.syncLiveState(state({ selected_device: null, selected_device_id: null }));
+
+  const load = engine.parseText("load Serum on Bass").intents[0];
+  engine.recordExecution(load, "ok", { device: "Serum" });
+  assert.equal(engine.lastMusicalObject?.reference.entityId, "bass");
+
+  engine.syncLiveState(state({
+    entities: [...state().entities, {
+      id: "serum", type: "device", name: "Serum", parent_id: "bass", index: 1,
+    }],
+    selected_device: "Serum",
+    selected_device_id: "serum",
+  }));
+  assert.equal(engine.lastMusicalObject?.reference.entityId, "serum");
+  assert.equal(engine.lastMusicalObject?.source, "execution");
+});
+
+test("contextual parameter repeats and selected-clip launches remain in the engine", () => {
+  const engine = new MantraEngine();
+  engine.syncLiveState(state());
+
+  const adjustment = engine.parseText("turn the cutoff down");
+  assert.equal(adjustment.intents[0]?.domain, "parameters");
+  engine.recordExecution(adjustment.intents[0], "ok");
+  assert.deepEqual(engine.parseText("a bit more").intents, adjustment.intents);
+
+  const clipSnapshot = state({
+    entities: [
+      ...state().entities,
+      { id: "scene", type: "scene", name: "Verse", parent_id: "session", index: 1 },
+      { id: "slot", type: "clip_slot", name: "Slot", parent_id: "bass", index: 1 },
+      { id: "clip", type: "clip", name: "Verse", parent_id: "slot", index: 1, location: "session" },
+    ],
+    selected_clip_id: "clip",
+    selected_scene_id: "scene",
+  });
+  engine.syncLiveState(clipSnapshot);
+  assert.equal(engine.lastMusicalObject?.reference.entityId, "clip");
+  assert.deepEqual(engine.parseText("launch it").intents, [{
+    domain: "performance",
+    intent: { action: "trigger_clip", target: { track_name: "Bass" }, clip_name: "2" },
+  }]);
+  assert.deepEqual(engine.parseText("launch the scene").intents, [{
+    domain: "performance",
+    intent: { action: "trigger_scene", scene_name: "2" },
+  }]);
+});
+
+test("does not resolve pronouns against a non-track LMO or retain a deleted object", () => {
+  const engine = new MantraEngine();
+  engine.syncLiveState(state());
+  engine.recordExecution(engine.parseText("increase cutoff").intents[0], "ok");
+
+  assert.deepEqual(engine.parseText("delete it").intents, []);
+  assert.deepEqual(engine.parseText("delete it").clarifications, ["Which track or device should I use?"]);
+
+  const trackContext = state({
+    selected_device: null,
+    selected_device_id: null,
+  });
+  engine.syncLiveState(trackContext);
+  const remove = engine.parseText("delete Bass").intents[0];
+  engine.recordExecution(remove, "ok");
+  assert.equal(engine.lastMusicalObject, null);
+});
+
+test("resolves selected nested parameters and refuses ambiguity, quantized inference, and stale focus", () => {
+  const engine = new MantraEngine();
+  engine.syncLiveState(state());
+  const nested = engine.parseText("increase cutoff");
+  assert.deepEqual(nested.intents[0]?.intent.target, {
+    track_name: "Bass",
+    device_name: "Synth",
+    parameter_index: 0,
+  });
+  engine.recordExecution(nested.intents[0], "ok");
+  const replaced = state({
+    entities: state().entities.map((entity) =>
+      entity.id === "cutoff" ? { ...entity, id: "replacement" } : entity),
+  });
+  engine.syncLiveState(replaced);
+  assert.deepEqual(engine.parseText("a bit more").clarifications, [
+    "Which parameter should I adjust, and by how much?",
+  ]);
+
+  const zeroValue = state({
+    entities: state().entities.map((entity) =>
+      entity.id === "cutoff" ? { ...entity, display_value: 0 } : entity),
+  });
+  engine.syncLiveState(zeroValue);
+  assert.deepEqual(engine.parseText("turn cutoff down").clarifications, [
+    "How much should I adjust it by?",
+  ]);
+
+  const quantized = state({
+    entities: state().entities.map((entity) =>
+      entity.id === "cutoff" ? { ...entity, is_quantized: true } : entity),
+  });
+  engine.syncLiveState(quantized);
+  assert.deepEqual(engine.parseText("turn cutoff down").clarifications, [
+    "How much should I adjust it by?",
+  ]);
+});
+
+test("prefers the selected device and rejects duplicate nested device identity", () => {
+  const engine = new MantraEngine();
+  const selectedEq = state({
+    selected_device: "EQ",
+    selected_device_id: "eq",
+  });
+  engine.syncLiveState(selectedEq);
+  const result = engine.parseText("increase cutoff");
+  assert.deepEqual(result.intents[0]?.intent.target, {
+    track_name: "Bass",
+    device_index: 1,
+    parameter_index: 0,
+  });
+
+  const duplicate = state({
+    entities: [
+      ...state().entities,
+      { id: "synth2", type: "device", name: "Synth", parent_id: "chain", index: 1 },
+      { id: "cutoff2", type: "parameter", name: "Cutoff", parent_id: "synth2", index: 0,
+        display_value: 200, is_quantized: false },
+    ],
+  });
+  engine.syncLiveState(duplicate);
+  assert.deepEqual(engine.parseText("increase cutoff").clarifications, ["Which device should I adjust?"]);
+});

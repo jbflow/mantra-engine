@@ -2,25 +2,30 @@
 
 ## Overview
 
-**Mantra Engine** is a pure intent parsing library that converts natural language into **Musical Intent Protocol (MIP)** JSON intents. It has no server infrastructure, no DAW integration, and no speech recognition.
+**Mantra Engine** is a host-agnostic TypeScript library that interprets natural language, maintains contextual state and generates **Musical Intent Protocol (MIP)** intents. It has no speech recognition or Ableton API dependency. Its Last Musical Object (LMO) stores authoritative Live object references and relationships, not a second copy of the Live object catalogue.
 
 ```
 Mantra Frontend (NextJS)
-  - AppController coordinates interpretation and requests
-  - DawSocket owns the Ableton WebSocket connection
-       ↓ parseTextToIntents / MIP intent
+  - Speech, text input and presentation
+  - Imports Mantra Engine for interpretation and context
+  - DawSocket currently owns the Remote Script WebSocket connection
+       ↓ Live snapshot / MIP intent
 Mantra Engine (TypeScript)
-  - parseTextToIntents() → Intent[]
-  - validateAndNormalize() → Envelope[]
+  - Natural-language interpretation and contextual resolution
+  - Session snapshot synchronization and LMO lifecycle
+  - Successful-result handling and command orchestration state
+  - MIP intent validation and normalization
        ↓
 Mantra Remote Script (Python)
-  - Executes intents in Ableton Live
+  - Collects Live state and executes intents in Ableton Live
 ```
+
+The engine currently runs as a library in the frontend process; a standalone Engine service is deferred. The frontend still sends intents directly to the Remote Script, so process-level separation is not provided by this deployment.
 
 ## Design Principles
 
 - **Host-agnostic**: No DAW-specific logic (Ableton integration is in separate repo)
-- **Browser-first**: Core engine runs in browsers and Node.js
+- **Browser and Node.js compatible**: Engine logic runs without browser or Ableton APIs
 - **Schema-driven**: All parsing validated against MIP v0.3 schema
 - **Minimal dependencies**: Only `musical-intent-protocol` and `zod`
 
@@ -29,7 +34,10 @@ Mantra Remote Script (Python)
 ```
 src/
 ├── client/
-│   └── engine.ts              # Host-agnostic parsing facade
+│   └── engine.ts              # Interpretation, contextual state and orchestration facade
+├── context/
+│   ├── lastMusicalObject.ts   # LMO identity, relationships and lifecycle
+│   └── contextualCommands.ts  # Contextual parameter and launch resolution
 ├── nlp/
 │   ├── intentParser.ts        # Main NLP parser
 │   └── domains/               # Domain-specific parsers
@@ -70,8 +78,16 @@ validateAndNormalize(intent: Intent): Envelope | ValidationError
 
 ```typescript
 const engine = new MantraEngine();
-const result = engine.parseText("play");
+engine.syncLiveState(snapshot);
+const result = engine.parseText("solo it");
+const contextRevision = engine.beginExecution(result.intents);
+// After the Remote Script reports each execution result:
+engine.recordExecution(result.intents[0], "ok", details, contextRevision);
 ```
+
+`syncLiveState` applies authoritative snapshots, follows selection and renames by Live identity, and invalidates references whose objects or relationships are no longer valid. `parseText` accepts an optional explicit target override. `beginExecution` and `recordExecution` keep contextual commands from using stale in-flight state; successful operations update the LMO, while failed operations do not.
+
+The LMO reference includes the Live session and entity identity, type and parent, with ancestor identities for nested objects. It records whether the context came from Live selection or successful execution. Newly created objects are resolved against a subsequent snapshot before becoming the LMO.
 
 ## Supported Domains
 
@@ -105,8 +121,8 @@ const { valid } = validateAndNormalize(result.intents);
 
 ## Message Protocol
 
-Mantra Engine does not own or define a transport protocol. The frontend's `DawSocket`
-sends `intent` requests to the Remote Script, which responds with `ack`, `result`,
+Mantra Engine does not own a network transport protocol. The frontend's `DawSocket`
+currently sends `intent` requests to the Remote Script, which responds with `ack`, `result`,
 `error`, `pong`, or `state` messages. The acknowledgement contains the IDs assigned to the
 accepted intents; each result uses the matching ID for correlation. The Remote Script sends a
 `state` snapshot on connect and after each batch, and checks for independent Live changes on
@@ -121,8 +137,10 @@ parameters, clip slots, session and arrangement clips, take lanes, scenes, cue p
 browser items. Each entity has an `id`, `type`, `name`, `parent_id` and zero-based `index`.
 Tracks identify group membership, slots reference their scene, clips and slots report playback
 and trigger state, and cue points report their beat position. `visible_track_ids` preserves
-Live's visible track order for target reconciliation. Selected IDs are null unless the
-corresponding entity is present. Browser items include their URI and loadability.
+Live's visible track order for target reconciliation. Selected track, device, scene and detail
+clip IDs are null unless the corresponding entity is present. The scene and clip IDs are
+optional when consuming snapshots from older Remote Scripts. Browser items include their URI
+and loadability.
 
 Entity IDs are scoped to the running remote script, not persistent Live Set IDs. Their stability
 depends on Live object identity, including whether Live reuses object pointers between polls;

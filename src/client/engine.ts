@@ -1,8 +1,369 @@
-import { parseTextToIntents, type ParseResult } from "../nlp/intentParser.js";
+import type { Intent, TargetRef } from "musical-intent-protocol";
+import {
+  belongsToTrack,
+  contextualLaunch,
+  contextualParameterCommand,
+  parameterFocusFor,
+  type ParameterFocus,
+} from "../context/contextualCommands.js";
+import {
+  LastMusicalObject,
+  type LastMusicalObjectValue,
+  type MusicalContextSnapshot,
+  type MusicalObjectEntity,
+} from "../context/lastMusicalObject.js";
+import { parseTextToIntents, type ParseContext, type ParseResult } from "../nlp/intentParser.js";
+
+type PendingObject = {
+  intent: Intent;
+  sessionId: string;
+  existingIds: Set<string>;
+  name?: string;
+};
+
+const normalize = (value: string): string =>
+  value.trim().toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ");
+
+const contextDependentCommand = /^(?:(?:a\s+bit\s+)?more|(?:turn|move)\s+(?:it|that)\s+(?:up|down)|(?:delete|remove|duplicate|rename|mute|unmute|un-mute|solo|unsolo|un-solo|arm|disarm|select)\s+(?:it|that|this)|(?:launch|fire|trigger)\s+(?:the\s+)?(?:(?:selected|current)\s+)?(?:it|that|clip|scene))[.!?]?$/i;
+
+const targetOf = (intent: Intent): TargetRef | undefined =>
+  "target" in intent.intent ? intent.intent.target : undefined;
+
+const findTrack = (target: TargetRef, snapshot: MusicalContextSnapshot): MusicalObjectEntity | undefined => {
+  const tracks = snapshot.entities.filter((entity) => entity.type === "track");
+  if ("track_id" in target && target.track_id) {
+    return tracks.find((entity) => entity.id === target.track_id);
+  }
+  if ("index" in target && target.index !== undefined) {
+    return tracks.find((entity) => entity.index === target.index);
+  }
+  if (target.track_name) {
+    const index = Number(target.track_name);
+    if (Number.isInteger(index) && index > 0) {
+      const visibleId = snapshot.visible_track_ids?.[index - 1];
+      return tracks.find((entity) => entity.id === visibleId);
+    }
+    const matches = tracks.filter((entity) => normalize(entity.name) === normalize(target.track_name!));
+    if (matches.length === 1) return matches[0];
+  }
+  const role = target.role ?? target.role_category ?? target.role_detail;
+  if (!role) return undefined;
+  const matches = tracks.filter((entity) =>
+    normalize(entity.name).includes(normalize(role)));
+  return matches.length === 1 ? matches[0] : undefined;
+};
+
+const findDevice = (
+  target: TargetRef,
+  track: MusicalObjectEntity,
+  snapshot: MusicalContextSnapshot,
+  deviceName?: string
+): MusicalObjectEntity | undefined => {
+  const targetWithDevice = target as TargetRef & { device_name?: string; device_index?: number };
+  const name = deviceName ?? targetWithDevice.device_name;
+  const devices = snapshot.entities.filter((entity) =>
+    entity.type === "device" && belongsToTrack(entity, track.id, snapshot));
+  if (targetWithDevice.device_index !== undefined) {
+    const indexed = devices.filter((entity) =>
+      entity.parent_id === track.id && entity.index === targetWithDevice.device_index);
+    return indexed.length === 1 ? indexed[0] : undefined;
+  }
+  if (!name) return undefined;
+  const matches = devices.filter((entity) => normalize(entity.name) === normalize(name));
+  return matches.length === 1 ? matches[0] : undefined;
+};
+
+const resolveTargetEntity = (intent: Intent, snapshot: MusicalContextSnapshot): MusicalObjectEntity | undefined => {
+  if (intent.domain === "parameters") {
+    const focus = parameterFocusFor(intent, snapshot);
+    return focus ? snapshot.entities.find((entity) => entity.id === focus.parameter) : undefined;
+  }
+  if (intent.domain === "performance" && intent.intent.action === "trigger_scene") {
+    const sceneId = targetOf(intent)?.scene_id;
+    if (sceneId) return snapshot.entities.find((entity) => entity.type === "scene" && entity.id === sceneId);
+    const sceneName = normalize(intent.intent.scene_name);
+    const index = Number(sceneName);
+    const scenes = snapshot.entities.filter((entity) => entity.type === "scene");
+    const matches = Number.isInteger(index) && index > 0
+      ? scenes.filter((entity) => entity.index === index - 1)
+      : scenes.filter((entity) => normalize(entity.name) === sceneName);
+    return matches.length === 1 ? matches[0] : undefined;
+  }
+  if (intent.domain === "performance" && intent.intent.action === "trigger_clip") {
+    const target = intent.intent.target;
+    if (target.clip_id) return snapshot.entities.find((entity) => entity.type === "clip" && entity.id === target.clip_id);
+    const track = findTrack(target, snapshot);
+    if (!track) return undefined;
+    const slots = snapshot.entities.filter((entity) =>
+      entity.type === "clip_slot" && entity.parent_id === track.id);
+    const clipName = normalize(intent.intent.clip_name);
+    const slotIndex = Number(clipName);
+    const clips = snapshot.entities.filter((entity) => entity.type === "clip" &&
+      slots.some((slot) => slot.id === entity.parent_id));
+    const matches = Number.isInteger(slotIndex) && slotIndex > 0
+      ? clips.filter((clip) => slots.find((slot) => slot.id === clip.parent_id)?.index === slotIndex - 1)
+      : clips.filter((clip) => normalize(clip.name) === clipName);
+    return matches.length === 1 ? matches[0] : undefined;
+  }
+
+  const target = targetOf(intent);
+  if (!target) return undefined;
+  if (target.clip_id) {
+    return snapshot.entities.find((entity) => entity.type === "clip" && entity.id === target.clip_id);
+  }
+  if (target.scene_id) {
+    return snapshot.entities.find((entity) => entity.type === "scene" && entity.id === target.scene_id);
+  }
+  const track = findTrack(target, snapshot);
+  if (!track) return undefined;
+  if (intent.domain === "structure") {
+    const action = intent.intent.action;
+    if (action === "select_device" || action === "rename_device" || action === "delete_device") {
+      return findDevice(target, track, snapshot, intent.intent.device_name);
+    }
+  }
+  if (intent.domain === "structure" && intent.intent.action === "load_device") return track;
+  return track;
+};
+
+const trackForEntity = (
+  entityId: string,
+  snapshot: MusicalContextSnapshot
+): MusicalObjectEntity | undefined => {
+  let entity = snapshot.entities.find((candidate) => candidate.id === entityId);
+  const seen = new Set<string>();
+  while (entity && entity.type !== "track" && entity.parent_id !== snapshot.session_id) {
+    if (seen.has(entity.id)) return undefined;
+    seen.add(entity.id);
+    const parentId = entity.parent_id;
+    entity = snapshot.entities.find((candidate) => candidate.id === parentId);
+  }
+  return entity?.type === "track" ? entity : undefined;
+};
+
+const deviceForEntity = (
+  entityId: string,
+  snapshot: MusicalContextSnapshot
+): MusicalObjectEntity | undefined => {
+  let entity = snapshot.entities.find((candidate) => candidate.id === entityId);
+  const seen = new Set<string>();
+  while (entity && entity.type !== "device" && entity.parent_id !== snapshot.session_id) {
+    if (seen.has(entity.id)) return undefined;
+    seen.add(entity.id);
+    const parentId = entity.parent_id;
+    entity = snapshot.entities.find((candidate) => candidate.id === parentId);
+  }
+  return entity?.type === "device" ? entity : undefined;
+};
 
 export class MantraEngine {
-  parseText(text: string): ParseResult {
-    return parseTextToIntents(text);
+  private readonly lmo = new LastMusicalObject();
+  private snapshot: MusicalContextSnapshot | null = null;
+  private parameterFocus: ParameterFocus | undefined;
+  private pendingObject: PendingObject | undefined;
+  private revision = 0;
+  private pendingExecutions = 0;
+
+  get lastMusicalObject(): LastMusicalObjectValue | null {
+    return this.lmo.current;
+  }
+
+  get contextRevision(): number {
+    return this.revision;
+  }
+
+  syncLiveState(snapshot: MusicalContextSnapshot | null): void {
+    if (!snapshot) {
+      this.snapshot = null;
+      this.lmo.reset();
+      this.parameterFocus = undefined;
+      this.pendingObject = undefined;
+      this.pendingExecutions = 0;
+      this.revision++;
+      return;
+    }
+
+    const priorId = this.lmo.current?.reference.entityId;
+    const selectionChanged = this.lmo.synchronize(snapshot);
+    if (selectionChanged) {
+      this.parameterFocus = undefined;
+      this.revision++;
+    } else if (priorId && !this.lmo.current) {
+      this.parameterFocus = undefined;
+      this.revision++;
+    }
+    this.snapshot = snapshot;
+
+    const pending = this.pendingObject;
+    if (!pending) return;
+    const selectedIsNew = this.lmo.current?.source === "selection" &&
+      !pending.existingIds.has(this.lmo.current.reference.entityId);
+    if (!selectionChanged || selectedIsNew) {
+      const entity = this.resolvePendingObject(pending, snapshot);
+      if (entity) {
+        this.lmo.set(entity.id, snapshot, "execution");
+        this.parameterFocus = undefined;
+      }
+    }
+    this.pendingObject = undefined;
+  }
+
+  parseText(text: string, options: { targetOverride?: string } = {}): ParseResult {
+    const snapshot = this.snapshot;
+    if (!snapshot) return parseTextToIntents(text);
+
+    const override = options.targetOverride ? this.lmo.resolve(options.targetOverride, snapshot) : null;
+    const activeObject = override ?? this.lmo.current;
+    if ((this.pendingExecutions > 0 || this.pendingObject) && contextDependentCommand.test(text.trim())) {
+      return { intents: [], clarifications: ["That action is still running. Please retry after Live synchronizes."] };
+    }
+    const contextualSnapshot = this.snapshotForOverride(snapshot, activeObject);
+    const previousFocus = this.parameterFocus &&
+      this.lmo.current?.reference.entityId === this.parameterFocus.parameter
+      ? this.parameterFocus : undefined;
+    const parameterResult = contextualParameterCommand(text, contextualSnapshot, previousFocus);
+    if (parameterResult) return parameterResult;
+    const launchResult = contextualLaunch(text, contextualSnapshot);
+    if (launchResult) return launchResult;
+
+    const lmoTrackId = activeObject?.reference.entityType === "track"
+      ? activeObject.reference.entityId
+      : activeObject?.ancestors.find((ancestor) => ancestor.entityType === "track")?.entityId;
+    const lmoTrackEntity = lmoTrackId
+      ? contextualSnapshot.entities.find((entity) =>
+        entity.type === "track" && entity.id === lmoTrackId)
+      : undefined;
+    const focusTrack = override ? trackForEntity(override.reference.entityId, contextualSnapshot)
+      : lmoTrackEntity;
+    const objectPronoun = text.trim().match(
+      /^(delete|remove|duplicate|rename|mute|unmute|un-mute|solo|unsolo|un-solo|arm|disarm|select)\s+(?:it|that|this)[.!?]?$/i
+    );
+    if (objectPronoun && (!focusTrack ||
+      (["delete", "remove", "duplicate"].includes(objectPronoun[1].toLowerCase()) &&
+        (activeObject?.reference.entityType !== "track" || activeObject.source !== "execution")))) {
+      return { intents: [], clarifications: ["Which track or device should I use?"] };
+    }
+
+    const focusDevice = override
+      ? deviceForEntity(override.reference.entityId, contextualSnapshot)
+      : this.lmo.current?.reference.entityType === "device"
+        ? contextualSnapshot.entities.find((entity) => entity.id === this.lmo.current?.reference.entityId)
+        : undefined;
+    const implicitLoad = /^(?:load|insert)\s+.+$/i.test(text.trim()) &&
+      !/\b(?:on|onto|in|into|to)\b/i.test(text) && !!focusTrack;
+    const input = implicitLoad ? `${text.trim()} on ${focusTrack.name}` : text;
+    const previousIntent = focusTrack && activeObject && !override
+      ? { domain: "structure" as const, intent: { action: "mute" as const, target: { track_name: focusTrack.name } } }
+      : undefined;
+    const parseContext: ParseContext = {
+      tracks: contextualSnapshot.tracks,
+      scenes: contextualSnapshot.scenes,
+      selectedTrack: focusTrack?.name ?? null,
+      selectedDevice: focusDevice?.name ?? null,
+      previousIntent,
+    };
+    return parseTextToIntents(input, parseContext);
+  }
+
+  recordExecution(
+    intent: Intent,
+    status: "ok" | "error",
+    details?: unknown,
+    contextRevision = this.revision
+  ): void {
+    if (this.pendingExecutions > 0) this.pendingExecutions--;
+    if (status !== "ok" || contextRevision !== this.revision || !this.snapshot) return;
+    const snapshot = this.snapshot;
+    const body = intent.intent;
+    const isCreatedObject = intent.domain === "structure" &&
+      ["create_track", "duplicate_track", "load_device"].includes(body.action);
+
+    if (isCreatedObject) {
+      const detailsName = details && typeof details === "object" && "track_name" in details &&
+        typeof details.track_name === "string" ? details.track_name
+        : details && typeof details === "object" && "device_name" in details &&
+          typeof details.device_name === "string" ? details.device_name : undefined;
+      this.pendingObject = {
+        intent,
+        sessionId: snapshot.session_id,
+        existingIds: new Set(snapshot.entities.map((entity) => entity.id)),
+        ...(detailsName ? { name: detailsName } : {}),
+      };
+      return;
+    }
+
+    const entity = resolveTargetEntity(intent, snapshot);
+    if (!entity) return;
+    const deletesEntity = intent.domain === "structure" &&
+      (intent.intent.action === "remove_track" || intent.intent.action === "delete_device");
+    if (deletesEntity) {
+      const current = this.lmo.current;
+      const removesContext = current && (current.reference.entityId === entity.id ||
+        current.ancestors.some((ancestor) => ancestor.entityId === entity.id));
+      if (removesContext) {
+        this.lmo.clear();
+        this.parameterFocus = undefined;
+        this.revision++;
+        return;
+      }
+    }
+
+    if (this.lmo.set(entity.id, snapshot, "execution")) {
+      this.parameterFocus = parameterFocusFor(intent, snapshot);
+    }
+  }
+
+  beginExecution(intents: readonly Intent[]): number {
+    this.pendingExecutions += intents.length;
+    return this.revision;
+  }
+
+  cancelPendingExecutions(intents: readonly Intent[]): void {
+    this.pendingExecutions = Math.max(0, this.pendingExecutions - intents.length);
+  }
+
+  private snapshotForOverride(
+    snapshot: MusicalContextSnapshot,
+    override: LastMusicalObjectValue | null
+  ): MusicalContextSnapshot {
+    if (!override) return snapshot;
+    const track = trackForEntity(override.reference.entityId, snapshot);
+    const device = deviceForEntity(override.reference.entityId, snapshot);
+    const entity = snapshot.entities.find((candidate) => candidate.id === override.reference.entityId);
+    return {
+      ...snapshot,
+      selected_track_id: track?.id ?? snapshot.selected_track_id,
+      selected_device_id: device?.id ?? snapshot.selected_device_id,
+      selected_clip_id: entity?.type === "clip" ? entity.id : snapshot.selected_clip_id,
+      selected_scene_id: entity?.type === "scene" ? entity.id : snapshot.selected_scene_id,
+    };
+  }
+
+  private resolvePendingObject(
+    pending: PendingObject,
+    snapshot: MusicalContextSnapshot
+  ): MusicalObjectEntity | undefined {
+    if (pending.sessionId !== snapshot.session_id) {
+      return undefined;
+    }
+    const newEntities = snapshot.entities.filter((entity) => !pending.existingIds.has(entity.id));
+    if (pending.intent.domain !== "structure") return undefined;
+    const body = pending.intent.intent;
+    if (body.action === "load_device") {
+      const track = findTrack(body.target, snapshot);
+      if (!track) return undefined;
+      const candidates = newEntities.filter((entity) => entity.type === "device" &&
+        belongsToTrack(entity, track.id, snapshot) &&
+        (!pending.name || normalize(entity.name) === normalize(pending.name)) &&
+        normalize(entity.name) === normalize(body.device));
+      return candidates.length === 1 ? candidates[0] : undefined;
+    }
+    if (body.action === "create_track" || body.action === "duplicate_track") {
+      const candidates = newEntities.filter((entity) => entity.type === "track" &&
+        (!pending.name || normalize(entity.name) === normalize(pending.name)));
+      return candidates.length === 1 ? candidates[0] : undefined;
+    }
+    return undefined;
   }
 
   sendText(text: string): ParseResult {
