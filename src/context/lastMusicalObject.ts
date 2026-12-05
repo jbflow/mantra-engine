@@ -19,6 +19,7 @@ export type MusicalObjectEntity = {
   kind?: string;
   display_value?: number | string | null;
   is_quantized?: boolean;
+  selected_note_ids?: readonly string[];
   location?: "session" | "arrangement";
 };
 
@@ -39,6 +40,7 @@ export type MusicalContextSnapshot = {
   selected_track_id?: string | null;
   selected_device_id?: string | null;
   selected_scene_id?: string | null;
+  selected_clip_slot_id?: string | null;
   selected_clip_id?: string | null;
 };
 
@@ -64,6 +66,7 @@ export type LastMusicalObjectValue = {
 
 const selectionIds = (snapshot: MusicalContextSnapshot): Array<string | null | undefined> => [
   snapshot.selected_clip_id,
+  snapshot.selected_clip_slot_id,
   snapshot.selected_device_id,
   snapshot.selected_track_id,
   snapshot.selected_scene_id,

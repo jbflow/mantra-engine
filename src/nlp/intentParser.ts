@@ -598,6 +598,125 @@ const parseStructure = (
     }
   }
 
+  const renameScene = clause.raw.match(
+    /^rename\s+(?:the\s+)?(?:scene\s+)?(.+?)\s+scene\s+to\s+(.+)$/i
+  );
+  const explicitRenameScene = renameScene ?? clause.raw.match(
+    /^rename\s+(?:the\s+)?scene\s+(.+?)\s+to\s+(.+)$/i
+  );
+  if (explicitRenameScene) {
+    const resolved = findContextName(
+      explicitRenameScene[1].trim(),
+      (context.scenes ?? []).map((scene) => scene.name)
+    );
+    return {
+      domain: "structure",
+      intent: {
+        action: "rename_scene",
+        target: { scene_name: resolved ?? explicitRenameScene[1].trim() },
+        name: explicitRenameScene[2].trim().replace(/^["']|["']$/g, ""),
+      },
+    };
+  }
+  const sceneAction = clause.raw.match(
+    /^(select|delete|remove|duplicate)\s+(?:the\s+)?(?:scene\s+(.+?)|(.+?)\s+scene)$/i
+  );
+  if (sceneAction) {
+    const spokenScene = (sceneAction[2] ?? sceneAction[3]).trim();
+    const resolved = findContextName(
+      spokenScene,
+      (context.scenes ?? []).map((scene) => scene.name)
+    );
+    const action = sceneAction[1].toLowerCase() === "select"
+      ? "select_scene"
+      : sceneAction[1].toLowerCase() === "duplicate"
+        ? "duplicate_scene"
+        : "delete_scene";
+    return {
+      domain: "structure",
+      intent: {
+        action,
+        target: { scene_name: resolved ?? spokenScene },
+      },
+    } as Intent;
+  }
+
+  const renameClip = clause.raw.match(
+    /^rename\s+(?:the\s+)?clip\s+(.+?)\s+(?:on|in)\s+(.+?)\s+to\s+(.+)$/i
+  );
+  if (renameClip) {
+    const track = resolve(renameClip[2]);
+    if (track) {
+      return {
+        domain: "structure",
+        intent: {
+          action: "rename_clip",
+          target: { ...track, clip_name: renameClip[1].trim() },
+          name: renameClip[3].trim().replace(/^["']|["']$/g, ""),
+        },
+      };
+    }
+  }
+  const namedClipRename = clause.raw.match(
+    /^rename\s+(?:the\s+)?(.+?)\s+clip(?:\s+(\d+))?\s+to\s+(.+)$/i
+  );
+  if (namedClipRename) {
+    const track = parseTrackReference(namedClipRename[1], context, previousTarget) ??
+      targetForSelectedTrack(context, previousTarget);
+    return track ? {
+      domain: "structure",
+      intent: {
+        action: "rename_clip",
+        target: { ...track, clip_name: namedClipRename[2] ?? namedClipRename[1] },
+        name: namedClipRename[3].trim().replace(/^["']|["']$/g, ""),
+      },
+    } : null;
+  }
+  const explicitClip = clause.raw.match(
+    /^(select|delete|remove|duplicate)\s+(?:the\s+)?clip\s+(.+?)(?:\s+(?:on|in)\s+(.+))?$/i
+  );
+  if (explicitClip) {
+    const track = explicitClip[3]
+      ? resolve(explicitClip[3])
+      : targetForSelectedTrack(context, previousTarget);
+    if (track) {
+      const action = explicitClip[1].toLowerCase() === "select"
+        ? "select_clip"
+        : explicitClip[1].toLowerCase() === "duplicate"
+          ? "duplicate_clip"
+          : "delete_clip";
+      return {
+        domain: "structure",
+        intent: { action, target: { ...track, clip_name: explicitClip[2].trim() } },
+      } as Intent;
+    }
+  }
+  const namedTrackClip = clause.raw.match(
+    /^(select|delete|remove|duplicate)\s+(?:the\s+)?(.+?)\s+clip(?:\s+(\d+))?$/i
+  );
+  if (namedTrackClip) {
+    const track = parseTrackReference(namedTrackClip[2], context, previousTarget);
+    const clipName = namedTrackClip[3];
+    const selectedTrack = targetForSelectedTrack(context, previousTarget);
+    if (track && clipName || selectedTrack) {
+      const action = namedTrackClip[1].toLowerCase() === "select"
+        ? "select_clip"
+        : namedTrackClip[1].toLowerCase() === "duplicate"
+          ? "duplicate_clip"
+          : "delete_clip";
+      return {
+        domain: "structure",
+        intent: {
+          action,
+          target: {
+            ...(track && clipName ? track : selectedTrack!),
+            clip_name: clipName ?? namedTrackClip[2],
+          },
+        },
+      } as Intent;
+    }
+  }
+
   const renameDevice = clause.raw.match(
     /^rename\s+(?:the\s+)?device\s+"?(.+?)"?\s+(?:on|in)\s+(.+?)\s+to\s+"?(.+?)"?$/i
   );

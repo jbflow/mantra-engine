@@ -1,4 +1,5 @@
 import { IntentSchema, type Intent } from "musical-intent-protocol";
+import type { TargetRef } from "musical-intent-protocol";
 import type {
   MusicalContextSnapshot,
   MusicalObjectEntity,
@@ -17,7 +18,40 @@ export type ParameterFocus = {
 type ParseResult = { intents: Intent[]; errors?: string[]; clarifications?: string[] };
 
 const normalized = (name: string): string =>
-  name.trim().toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ");
+  name.trim().toLowerCase().replace(/[\/_-]+/g, " ").replace(/\s+/g, " ");
+
+const editDistance = (left: string, right: string): number => {
+  let previous = Array.from({ length: right.length + 1 }, (_value, index) => index);
+  for (let i = 1; i <= left.length; i++) {
+    const current = [i];
+    for (let j = 1; j <= right.length; j++) {
+      current[j] = Math.min(
+        current[j - 1] + 1,
+        previous[j] + 1,
+        previous[j - 1] + (left[i - 1] === right[j - 1] ? 0 : 1)
+      );
+    }
+    previous = current;
+  }
+  return previous[right.length];
+};
+
+const nameMatches = (query: string, candidate: string): boolean => {
+  const left = normalized(query);
+  const right = normalized(candidate);
+  if (left === right || right.includes(left) || left.includes(right)) return true;
+  const aliases = new Map([
+    ["cutoff", "frequency"],
+    ["filter cutoff", "frequency"],
+    ["dry wet", "dry wet"],
+    ["drywear", "dry wet"],
+    ["drywall", "dry wet"],
+  ]);
+  const aliased = aliases.get(left);
+  if (aliased && (right === aliased || right.includes(aliased))) return true;
+  if (Math.min(left.length, right.length) < 4) return false;
+  return editDistance(left, right) / Math.max(left.length, right.length) <= 0.22;
+};
 
 export const belongsToTrack = (
   entity: MusicalObjectEntity,
@@ -90,7 +124,8 @@ export const contextualParameterCommand = (
   snapshot: MusicalContextSnapshot,
   previous?: ParameterFocus
 ): ParseResult | undefined => {
-  const phrase = text.trim().replace(/^actually,?\s+/i, "");
+  const phrase = text.trim().replace(/^actually,?\s+/i, "")
+    .replace(/^turn\s+(up|down)\s+(?:the\s+)?(.+)$/i, "turn $2 $1");
   const repeat = /^(?:a\s+bit\s+)?more[.!?]?$/i.test(phrase);
   const pronoun = phrase.match(/^(?:turn|move)\s+(?:it|that)\s+(up|down)(?:\s+a\s+bit)?[.!?]?$/i);
   if (repeat || pronoun) {
@@ -113,10 +148,19 @@ export const contextualParameterCommand = (
   if (!match && !explicit) return undefined;
   if (explicit && ((explicit[1].toLowerCase() === "set") !== (explicit[3].toLowerCase() === "to") ||
     (explicit[1].toLowerCase() !== "set" && Number(explicit[4]) <= 0))) return undefined;
-  const name = normalized(explicit?.[2] ?? match?.[2] ?? match?.[4] ?? "");
-  if (!name || /\b(?:on|in|by|to|with|of)\b/.test(name)) return undefined;
+  const rawName = explicit?.[2] ?? match?.[2] ?? match?.[4] ?? "";
+  const relationship = rawName.match(/^(.*?)\s+(?:of|on|in|with)\s+(.+)$/i);
+  const name = normalized(relationship?.[1] ?? rawName);
+  const location = normalized(relationship?.[2] ?? "");
+  if (!name || /\b(?:by|to)\b/.test(name)) return undefined;
   if (/^(?:tempo|bpm|time signature|loop|record|playback|key|scale|groove)$/.test(name)) return undefined;
-  const track = snapshot.entities.find((entity) => entity.id === snapshot.selected_track_id && entity.type === "track");
+  const allTracks = snapshot.entities.filter((entity) => entity.type === "track");
+  const contextualTracks = location
+    ? allTracks.filter((entity) => location.includes(normalized(entity.name)))
+    : [];
+  const track = contextualTracks.length === 1
+    ? contextualTracks[0]
+    : snapshot.entities.find((entity) => entity.id === snapshot.selected_track_id && entity.type === "track");
   if (!track) return { intents: [], clarifications: ["Which track should I adjust?"] };
   if (snapshot.entities.filter((entity) =>
     entity.type === "track" && normalized(entity.name) === normalized(track.name)).length !== 1) {
@@ -124,13 +168,29 @@ export const contextualParameterCommand = (
   }
   const devices = snapshot.entities.filter((entity) =>
     entity.type === "device" && belongsToTrack(entity, track.id, snapshot));
+  const locationDevices = location
+    ? devices.filter((entity) =>
+      location.includes(normalized(entity.name)) ||
+      normalized(entity.name).includes(location) ||
+      nameMatches(location, entity.name))
+    : [];
   const parameters = snapshot.entities.filter((entity) => entity.type === "parameter" &&
-    devices.some((device) => device.id === entity.parent_id));
+    (locationDevices.length === 1 ? entity.parent_id === locationDevices[0].id
+      : devices.some((device) => device.id === entity.parent_id)));
   const exact = parameters.filter((entity) => normalized(entity.name) === name);
-  const candidates = exact.length ? exact : parameters.filter((entity) => normalized(entity.name).includes(name));
+  let candidates = exact.length ? exact : parameters.filter((entity) => nameMatches(name, entity.name));
+  const deviceMatches = devices.filter((entity) => nameMatches(name, entity.name));
+  if (!candidates.length && deviceMatches.length === 1) {
+    const deviceId = deviceMatches[0].id;
+    candidates = parameters.filter((entity) => entity.parent_id === deviceId &&
+      nameMatches("dry wet", entity.name));
+  }
   const mixer = candidates.filter((entity) => devices.some((device) =>
     device.id === entity.parent_id && device.kind === "mixer"));
-  const selected = candidates.filter((entity) => entity.parent_id === snapshot.selected_device_id);
+  const selected = candidates.filter((entity) =>
+    entity.parent_id === (locationDevices.length === 1
+      ? locationDevices[0].id
+      : snapshot.selected_device_id));
   const choices = /^(?:volume|pan|panning|send(?:\s+\d+)?)$/.test(name) && mixer.length
     ? mixer : selected.length ? selected : candidates;
   if (!choices.length) {
@@ -144,12 +204,7 @@ export const contextualParameterCommand = (
     devices.filter((entity) => normalized(entity.name) === normalized(device.name)).length !== 1)) {
     return { intents: [], clarifications: ["Which device should I adjust?"] };
   }
-  const display = parameter.display_value;
-  const inferredAmount = typeof display === "number" && Number.isFinite(display) && display !== 0 &&
-    parameter.is_quantized === false ? Number((Math.abs(display) * 0.05).toPrecision(6)) : undefined;
-  if (!explicit && (!inferredAmount || !Number.isFinite(inferredAmount))) {
-    return { intents: [], clarifications: ["How much should I adjust it by?"] };
-  }
+  const inferredAmount = 10;
   const verb = (explicit?.[1] ?? match?.[1] ?? match?.[5] ?? "").toLowerCase();
   const action = verb === "set" ? "set" : /^(?:increase|raise|up)$/.test(verb) ? "increase" : "decrease";
   const rawUnit = explicit?.[5]?.toLowerCase();
@@ -169,6 +224,7 @@ export const contextualParameterCommand = (
       target,
       amount: explicit ? Number(explicit[4]) : inferredAmount!,
       ...(unit ? { unit } : {}),
+      ...(!explicit ? { relative_steps: true } : {}),
     },
   };
   const parsed = IntentSchema.safeParse(candidate);
@@ -177,7 +233,7 @@ export const contextualParameterCommand = (
 
 export const contextualLaunch = (text: string, snapshot: MusicalContextSnapshot): ParseResult | undefined => {
   const phrase = text.trim();
-  if (/^(?:launch|fire|trigger)\s+(?:the\s+)?(?:selected\s+|current\s+)?scene[.!?]?$/i.test(phrase)) {
+  if (/^(?:launch|fire|trigger)\s+(?:the\s+)?(?:(?:selected|current)\s+)?(?:scene|that\s+scene|this\s+scene)[.!?]?$/i.test(phrase)) {
     const scene = snapshot.entities.find((entity) =>
       entity.type === "scene" && entity.id === snapshot.selected_scene_id);
     if (!scene) return { intents: [], clarifications: ["Which scene should I launch?"] };
@@ -187,13 +243,35 @@ export const contextualLaunch = (text: string, snapshot: MusicalContextSnapshot)
     });
     return parsed.success ? { intents: [parsed.data] } : { intents: [], errors: ["Invalid scene target."] };
   }
-  if (!/^(?:launch|fire|trigger)\s+(?:the\s+)?(?:(?:selected|current)\s+)?(?:clip|it|that)[.!?]?$/i.test(phrase)) {
+  const numberedSlot = phrase.match(
+    /^(?:launch|fire|trigger)\s+(?:the\s+)?(?:clip\s+)?slot\s+(\d+)[.!?]?$/i
+  );
+  if (numberedSlot) {
+    const track = snapshot.entities.find((entity) =>
+      entity.type === "track" && entity.id === snapshot.selected_track_id);
+    const slot = snapshot.entities.find((entity) =>
+      entity.type === "clip_slot" && entity.parent_id === track?.id &&
+      entity.index === Number(numberedSlot[1]) - 1);
+    if (!track || !slot) return { intents: [], clarifications: ["Which clip slot should I launch?"] };
+    const parsed = IntentSchema.safeParse({
+      domain: "performance",
+      intent: {
+        action: "trigger_clip",
+        target: { track_name: track.name },
+        clip_name: numberedSlot[1],
+      },
+    });
+    return parsed.success ? { intents: [parsed.data] } : { intents: [], errors: ["Invalid clip target."] };
+  }
+  if (!/^(?:launch|fire|trigger)\s+(?:the\s+)?(?:(?:selected|current)\s+)?(?:clip|clip\s+slot|that\s+clip(?:\s+slot)?|it|that)[.!?]?$/i.test(phrase)) {
     return undefined;
   }
   const clip = snapshot.entities.find((entity) => entity.type === "clip" && entity.id === snapshot.selected_clip_id);
-  const slot = snapshot.entities.find((entity) => entity.type === "clip_slot" && entity.id === clip?.parent_id);
+  const slot = snapshot.entities.find((entity) =>
+    entity.type === "clip_slot" &&
+    (entity.id === clip?.parent_id || entity.id === snapshot.selected_clip_slot_id));
   const track = slot && trackForEntity(slot.parent_id, snapshot);
-  if (!clip || !slot || !track || !snapshot.visible_track_ids?.includes(track.id) ||
+  if (!slot || !track || !snapshot.visible_track_ids?.includes(track.id) ||
       snapshot.entities.filter((entity) => entity.type === "track" &&
         entity.name.trim().toLowerCase() === track.name.trim().toLowerCase()).length !== 1) {
     return { intents: [], clarifications: ["Which session clip should I launch?"] };
@@ -207,4 +285,108 @@ export const contextualLaunch = (text: string, snapshot: MusicalContextSnapshot)
     },
   });
   return parsed.success ? { intents: [parsed.data] } : { intents: [], errors: ["Invalid clip target."] };
+};
+
+export const selectedClipTarget = (snapshot: MusicalContextSnapshot): TargetRef | undefined => {
+  const clip = snapshot.entities.find((entity) =>
+    entity.type === "clip" && entity.id === snapshot.selected_clip_id);
+  const track = clip ? trackForEntity(clip.id, snapshot) : undefined;
+  if (!clip || !track) return undefined;
+  return { track_name: track.name, clip_name: clip.name };
+};
+
+export const contextualClipCommand = (
+  text: string,
+  snapshot: MusicalContextSnapshot
+): ParseResult | undefined => {
+  const phrase = text.trim();
+  const target = selectedClipTarget(snapshot);
+  const object = /^(?:it|that|this|(?:that|this|the)\s+clip|the\s+(?:selected|current)\s+clip|(?:selected|current)\s+clip|clip)$/i;
+  const direct = phrase.match(/^(select|delete|remove|duplicate)\s+(.+?)[.!?]?$/i);
+  const rename = phrase.match(/^rename\s+(.+?)\s+to\s+(.+?)[.!?]?$/i);
+  if (!direct && !rename) return undefined;
+  if (direct && !object.test(direct[2].trim())) return undefined;
+  if (rename && !object.test(rename[1].trim())) return undefined;
+  if (!target) return { intents: [], clarifications: ["Which clip should I use?"] };
+  const verb = direct?.[1].toLowerCase();
+  const action = rename
+    ? "rename_clip"
+    : verb === "select"
+      ? "select_clip"
+      : verb === "duplicate"
+        ? "duplicate_clip"
+        : "delete_clip";
+  const candidate: Intent = {
+    domain: "structure",
+    intent: {
+      action,
+      target,
+      ...(rename ? { name: rename[2].trim().replace(/^["']|["']$/g, "") } : {}),
+    },
+  } as Intent;
+  const parsed = IntentSchema.safeParse(candidate);
+  return parsed.success ? { intents: [parsed.data] } : { intents: [], errors: ["Invalid clip action."] };
+};
+
+export const contextualMidiCommand = (
+  text: string,
+  snapshot: MusicalContextSnapshot
+): ParseResult | undefined => {
+  const phrase = text.trim();
+  const transpose = phrase.match(
+    /^(?:move|transpose)\s+(?:these\s+|the\s+selected\s+|selected\s+)?midi\s+notes?\s+(?:up|down)(?:\s+by\s+(-?\d+)(?:\s+semitones?)?)?[.!?]?$/i
+  );
+  if (!transpose) return undefined;
+  const target = selectedClipTarget(snapshot);
+  if (!target) return { intents: [], clarifications: ["Which MIDI clip should I edit?"] };
+  const clip = snapshot.entities.find((entity) =>
+    entity.type === "clip" && entity.id === snapshot.selected_clip_id);
+  if (clip?.selected_note_ids && clip.selected_note_ids.length === 0) {
+    return { intents: [], clarifications: ["Which MIDI notes are selected in the clip?"] };
+  }
+  const isDown = /\s+down(?:\s|$)/i.test(phrase);
+  const candidate: Intent = {
+    domain: "music",
+    intent: {
+      action: "edit_notes",
+      target,
+      selection: clip?.selected_note_ids ? { note_ids: [...clip.selected_note_ids] } : {},
+      operation: {
+        type: "transpose",
+        semitones: (Number(transpose[1] ?? 1) || 1) * (isDown ? -1 : 1),
+      },
+    },
+  };
+  const parsed = IntentSchema.safeParse(candidate);
+  return parsed.success ? { intents: [parsed.data] } : { intents: [], errors: ["Invalid MIDI note operation."] };
+};
+
+export const contextualSceneCommand = (
+  text: string,
+  snapshot: MusicalContextSnapshot
+): ParseResult | undefined => {
+  const phrase = text.trim();
+  const object = /^(?:it|that|this|(?:that|this|the)\s+scene|the\s+(?:selected|current)\s+scene|(?:selected|current)\s+scene|scene)$/i;
+  const direct = phrase.match(/^(select|delete|remove|duplicate)\s+(.+?)[.!?]?$/i);
+  const rename = phrase.match(/^rename\s+(.+?)\s+to\s+(.+?)[.!?]?$/i);
+  if ((!direct || !object.test(direct[2].trim())) && (!rename || !object.test(rename[1].trim()))) {
+    return undefined;
+  }
+  const scene = snapshot.entities.find((entity) =>
+    entity.type === "scene" && entity.id === snapshot.selected_scene_id);
+  if (!scene) return { intents: [], clarifications: ["Which scene should I use?"] };
+  const action = rename ? "rename_scene"
+    : direct?.[1].toLowerCase() === "select" ? "select_scene"
+      : direct?.[1].toLowerCase() === "duplicate" ? "duplicate_scene"
+        : "delete_scene";
+  const candidate = {
+    domain: "structure",
+    intent: {
+      action,
+      target: { scene_name: scene.name },
+      ...(rename ? { name: rename[2].trim().replace(/^["']|["']$/g, "") } : {}),
+    },
+  };
+  const parsed = IntentSchema.safeParse(candidate);
+  return parsed.success ? { intents: [parsed.data] } : { intents: [], errors: ["Invalid scene action."] };
 };

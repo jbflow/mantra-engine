@@ -1,7 +1,10 @@
 import type { Intent, TargetRef } from "musical-intent-protocol";
 import {
   belongsToTrack,
+  contextualClipCommand,
   contextualLaunch,
+  contextualMidiCommand,
+  contextualSceneCommand,
   contextualParameterCommand,
   parameterFocusFor,
   type ParameterFocus,
@@ -78,6 +81,16 @@ const resolveTargetEntity = (intent: Intent, snapshot: MusicalContextSnapshot): 
     const focus = parameterFocusFor(intent, snapshot);
     return focus ? snapshot.entities.find((entity) => entity.id === focus.parameter) : undefined;
   }
+  if (intent.domain === "structure" && (
+      intent.intent.action === "select_scene" ||
+      intent.intent.action === "rename_scene" ||
+      intent.intent.action === "delete_scene" ||
+      intent.intent.action === "duplicate_scene")) {
+    const sceneName = normalize(intent.intent.target.scene_name ?? "");
+    const matches = snapshot.entities.filter((entity) =>
+      entity.type === "scene" && normalize(entity.name) === sceneName);
+    return matches.length === 1 ? matches[0] : undefined;
+  }
   if (intent.domain === "performance" && intent.intent.action === "trigger_scene") {
     const sceneId = targetOf(intent)?.scene_id;
     if (sceneId) return snapshot.entities.find((entity) => entity.type === "scene" && entity.id === sceneId);
@@ -110,6 +123,18 @@ const resolveTargetEntity = (intent: Intent, snapshot: MusicalContextSnapshot): 
   if (!target) return undefined;
   if (target.clip_id) {
     return snapshot.entities.find((entity) => entity.type === "clip" && entity.id === target.clip_id);
+  }
+  if (intent.domain === "structure" && (
+      intent.intent.action === "select_clip" ||
+      intent.intent.action === "rename_clip" ||
+      intent.intent.action === "delete_clip" ||
+      intent.intent.action === "duplicate_clip")) {
+    const track = findTrack(target, snapshot);
+    const clipName = normalize(intent.intent.target.clip_name ?? "");
+    const matches = snapshot.entities.filter((entity) => entity.type === "clip" &&
+      normalize(entity.name) === clipName &&
+      trackForEntity(entity.id, snapshot)?.id === track?.id);
+    return matches.length === 1 ? matches[0] : undefined;
   }
   if (target.scene_id) {
     return snapshot.entities.find((entity) => entity.type === "scene" && entity.id === target.scene_id);
@@ -223,6 +248,19 @@ export class MantraEngine {
       ? this.parameterFocus : undefined;
     const parameterResult = contextualParameterCommand(text, contextualSnapshot, previousFocus);
     if (parameterResult) return parameterResult;
+    const clipContext = activeObject?.reference.entityType === "clip" ||
+      activeObject?.reference.entityType === "clip_slot" || /\bclip\b/i.test(text);
+    if (clipContext) {
+      const clipResult = contextualClipCommand(text, contextualSnapshot);
+      if (clipResult) return clipResult;
+    }
+    const sceneContext = activeObject?.reference.entityType === "scene" || /\bscene\b/i.test(text);
+    if (sceneContext) {
+      const sceneResult = contextualSceneCommand(text, contextualSnapshot);
+      if (sceneResult) return sceneResult;
+    }
+    const midiResult = contextualMidiCommand(text, contextualSnapshot);
+    if (midiResult) return midiResult;
     const launchResult = contextualLaunch(text, contextualSnapshot);
     if (launchResult) return launchResult;
 
@@ -295,7 +333,8 @@ export class MantraEngine {
     const entity = resolveTargetEntity(intent, snapshot);
     if (!entity) return;
     const deletesEntity = intent.domain === "structure" &&
-      (intent.intent.action === "remove_track" || intent.intent.action === "delete_device");
+      (intent.intent.action === "remove_track" || intent.intent.action === "delete_device" ||
+        intent.intent.action === "delete_clip" || intent.intent.action === "delete_scene");
     if (deletesEntity) {
       const current = this.lmo.current;
       const removesContext = current && (current.reference.entityId === entity.id ||
@@ -335,6 +374,7 @@ export class MantraEngine {
       selected_track_id: track?.id ?? snapshot.selected_track_id,
       selected_device_id: device?.id ?? snapshot.selected_device_id,
       selected_clip_id: entity?.type === "clip" ? entity.id : snapshot.selected_clip_id,
+      selected_clip_slot_id: entity?.type === "clip_slot" ? entity.id : snapshot.selected_clip_slot_id,
       selected_scene_id: entity?.type === "scene" ? entity.id : snapshot.selected_scene_id,
     };
   }

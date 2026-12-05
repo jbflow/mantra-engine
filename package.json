@@ -21,7 +21,7 @@
     "test:coverage": "node --import tsx --experimental-test-coverage --test tests/*.test.ts"
   },
   "dependencies": {
-    "musical-intent-protocol": "git+https://github.com/jbflow/musical-intent-protocol.git#51dcaf00ceebe5324ddd59bd961aa9dd94daad34"
+    "musical-intent-protocol": "git+https://github.com/jbflow/musical-intent-protocol.git#a5ffe13b79e15e0fb6c9a861a1051c0b57fc5305"
   },
   "devDependencies": {
     "@types/node": "^20.14.0",

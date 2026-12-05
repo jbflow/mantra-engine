@@ -174,6 +174,10 @@ test("contextual parameter repeats and selected-clip launches remain in the engi
     domain: "performance",
     intent: { action: "trigger_scene", scene_name: "2" },
   }]);
+  assert.deepEqual(engine.parseText("duplicate that scene").intents, [{
+    domain: "structure",
+    intent: { action: "duplicate_scene", target: { scene_name: "Verse" } },
+  }]);
 });
 
 test("does not resolve pronouns against a non-track LMO or retain a deleted object", () => {
@@ -194,7 +198,7 @@ test("does not resolve pronouns against a non-track LMO or retain a deleted obje
   assert.equal(engine.lastMusicalObject, null);
 });
 
-test("resolves selected nested parameters and refuses ambiguity, quantized inference, and stale focus", () => {
+test("resolves selected nested parameters and refuses ambiguity while using default steps and stale focus", () => {
   const engine = new MantraEngine();
   engine.syncLiveState(state());
   const nested = engine.parseText("increase cutoff");
@@ -218,18 +222,125 @@ test("resolves selected nested parameters and refuses ambiguity, quantized infer
       entity.id === "cutoff" ? { ...entity, display_value: 0 } : entity),
   });
   engine.syncLiveState(zeroValue);
-  assert.deepEqual(engine.parseText("turn cutoff down").clarifications, [
-    "How much should I adjust it by?",
-  ]);
+  assert.deepEqual(engine.parseText("turn cutoff down").intents[0]?.intent, {
+    action: "decrease",
+    target: { track_name: "Bass", device_name: "Synth", parameter_index: 0 },
+    amount: 10,
+    relative_steps: true,
+  });
 
   const quantized = state({
     entities: state().entities.map((entity) =>
       entity.id === "cutoff" ? { ...entity, is_quantized: true } : entity),
   });
   engine.syncLiveState(quantized);
-  assert.deepEqual(engine.parseText("turn cutoff down").clarifications, [
-    "How much should I adjust it by?",
-  ]);
+  assert.equal(engine.parseText("turn cutoff down").intents[0]?.intent.amount, 10);
+});
+
+test("uses selected-device and device-name context for spoken parameter references", () => {
+  const snapshot = state({
+    entities: [
+      ...state().entities,
+      { id: "reverb", type: "device", name: "Hybrid Reverb", parent_id: "bass", index: 2 },
+      { id: "drywet", type: "parameter", name: "Dry/Wet", parent_id: "reverb", index: 0,
+        display_value: 40, is_quantized: false },
+      { id: "freq", type: "parameter", name: "Frequency", parent_id: "synth", index: 1,
+        display_value: 1000, is_quantized: false },
+    ],
+    selected_device: "Hybrid Reverb",
+    selected_device_id: "reverb",
+  });
+  const engine = new MantraEngine();
+  engine.syncLiveState(snapshot);
+
+  const dryWet = engine.parseText("increase the dry wet").intents[0];
+  assert.deepEqual(dryWet.intent.target, {
+    track_name: "Bass", device_index: 2, parameter_index: 0,
+  });
+  assert.equal(dryWet.intent.amount, 10);
+  engine.recordExecution(dryWet, "ok");
+  assert.deepEqual(engine.parseText("a bit more").intents, [dryWet]);
+
+  const reverb = engine.parseText("turn up the reverb").intents[0];
+  assert.deepEqual(reverb.intent.target, {
+    track_name: "Bass", device_index: 2, parameter_index: 0,
+  });
+
+  const guitarSnapshot = state({
+    entities: [
+      { id: "guitar", type: "track", name: "Guitar", parent_id: "session", index: 0 },
+      { id: "compressor", type: "device", name: "Compressor", parent_id: "guitar", index: 0 },
+      { id: "attack", type: "parameter", name: "Attack", parent_id: "compressor", index: 0,
+        display_value: 10, is_quantized: false },
+    ],
+    visible_track_ids: ["guitar"],
+    tracks: [{ index: 0, name: "Guitar", devices: ["Compressor"], clips: [],
+      mute: false, solo: false, arm: false }],
+    selected_track: "Guitar",
+    selected_track_id: "guitar",
+    selected_device: "Compressor",
+    selected_device_id: "compressor",
+  });
+  engine.syncLiveState(guitarSnapshot);
+  assert.deepEqual(engine.parseText("increase the attack of the guitar compressor").intents[0]?.intent, {
+    action: "increase",
+    target: { track_name: "Guitar", device_index: 0, parameter_index: 0 },
+    amount: 10,
+    relative_steps: true,
+  });
+});
+
+test("manipulates the selected clip and selected MIDI notes without target clarification", () => {
+  const snapshot = state({
+    entities: [
+      ...state().entities,
+      { id: "scene", type: "scene", name: "Verse", parent_id: "session", index: 0 },
+      { id: "slot", type: "clip_slot", name: "Clip Slot 1", parent_id: "bass", index: 0 },
+      { id: "clip", type: "clip", name: "Bass Loop", parent_id: "slot", index: 0,
+        location: "session", selected_note_ids: ["42"] },
+    ],
+    selected_clip_slot_id: "slot",
+    selected_clip_id: "clip",
+    selected_scene_id: "scene",
+  });
+  const engine = new MantraEngine();
+  engine.syncLiveState(snapshot);
+
+  assert.deepEqual(engine.parseText("delete that clip").intents[0], {
+    domain: "structure",
+    intent: {
+      action: "delete_clip",
+      target: { track_name: "Bass", clip_name: "Bass Loop" },
+    },
+  });
+  assert.deepEqual(engine.parseText("move these MIDI notes up by 3").intents[0], {
+    domain: "music",
+    intent: {
+      action: "edit_notes",
+      target: { track_name: "Bass", clip_name: "Bass Loop" },
+      selection: { note_ids: ["42"] },
+      operation: { type: "transpose", semitones: 3 },
+    },
+  });
+
+  engine.syncLiveState(state({
+    entities: [
+      ...state().entities,
+      { id: "scene", type: "scene", name: "Empty", parent_id: "session", index: 0 },
+      { id: "slot", type: "clip_slot", name: "Clip Slot 1", parent_id: "bass", index: 0 },
+    ],
+    selected_clip_slot_id: "slot",
+    selected_clip_id: null,
+    selected_scene_id: "scene",
+  }));
+  assert.deepEqual(engine.parseText("launch that clip slot").intents, [{
+    domain: "performance",
+    intent: { action: "trigger_clip", target: { track_name: "Bass" }, clip_name: "1" },
+  }]);
+  assert.deepEqual(engine.parseText("launch clip slot 1").intents, [{
+    domain: "performance",
+    intent: { action: "trigger_clip", target: { track_name: "Bass" }, clip_name: "1" },
+  }]);
 });
 
 test("prefers the selected device and rejects duplicate nested device identity", () => {
