@@ -161,7 +161,7 @@ export const contextualParameterCommand = (
   const track = contextualTracks.length === 1
     ? contextualTracks[0]
     : snapshot.entities.find((entity) => entity.id === snapshot.selected_track_id && entity.type === "track");
-  if (!track) return { intents: [], clarifications: ["Which track should I adjust?"] };
+  if (!track) return relationship ? undefined : { intents: [], clarifications: ["Which track should I adjust?"] };
   if (snapshot.entities.filter((entity) =>
     entity.type === "track" && normalized(entity.name) === normalized(track.name)).length !== 1) {
     return { intents: [], clarifications: ["Which track should I adjust?"] };

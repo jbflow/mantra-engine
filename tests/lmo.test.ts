@@ -250,6 +250,35 @@ test("uses selected-device and device-name context for spoken parameter referenc
     selected_device: "Hybrid Reverb",
     selected_device_id: "reverb",
   });
+
+  test("falls back to explicit parser targets when Live has no selected track context", () => {
+    const engine = new MantraEngine();
+    engine.syncLiveState({
+      session_id: "session",
+      entities: [],
+      visible_track_ids: [],
+      tracks: [],
+      scenes: [],
+      selected_track_id: null,
+      selected_device_id: null,
+      selected_scene_id: null,
+      selected_clip_slot_id: null,
+      selected_clip_id: null,
+    });
+
+    assert.deepEqual(
+      engine.parseText("increase attack on Compressor on the bass track by 5 ms").intents,
+      [{
+        domain: "parameters",
+        intent: {
+          action: "increase",
+          target: { role: "bass", device_name: "Compressor", parameter_name: "attack" },
+          amount: 5,
+          unit: "ms",
+        },
+      }],
+    );
+  });
   const engine = new MantraEngine();
   engine.syncLiveState(snapshot);
 
