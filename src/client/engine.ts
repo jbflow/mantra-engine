@@ -16,6 +16,7 @@ import {
   type MusicalObjectEntity,
 } from "../context/lastMusicalObject.js";
 import { parseTextToIntents, type ParseContext, type ParseResult } from "../nlp/intentParser.js";
+import { interpretRecognition, type RecognitionInput, type RecognitionResult } from "../nlp/recognition.js";
 
 type PendingObject = {
   intent: Intent;
@@ -195,6 +196,30 @@ export class MantraEngine {
 
   get contextRevision(): number {
     return this.revision;
+  }
+
+  parseRecognition(input: RecognitionInput): RecognitionResult {
+    return interpretRecognition(input, (text) => this.parseText(text), (text, result) => {
+      const snapshot = this.snapshot;
+      if (!snapshot) return 0;
+      const words = ` ${normalize(text).replace(/[^a-z0-9]+/g, " ")} `;
+      const resolved = result.intents.flatMap((intent) => {
+        const entity = resolveTargetEntity(intent, snapshot);
+        return entity ? [entity] : [];
+      });
+      const names = new Set<string>();
+      for (const entity of resolved) {
+        let current: MusicalObjectEntity | undefined = entity;
+        const seen = new Set<string>();
+        while (current && !seen.has(current.id)) {
+          seen.add(current.id);
+          const name = normalize(current.name).replace(/[^a-z0-9]+/g, " ").trim();
+          if (name.length >= 3 && words.includes(` ${name} `)) names.add(current.id);
+          current = snapshot.entities.find((candidate) => candidate.id === current?.parent_id);
+        }
+      }
+      return resolved.length * 2 + names.size;
+    });
   }
 
   syncLiveState(snapshot: MusicalContextSnapshot | null): void {

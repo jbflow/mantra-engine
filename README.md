@@ -33,6 +33,19 @@ if (!result.errors?.length) {
 }
 ```
 
+For speech, synchronize the latest Live snapshot with `engine.syncLiveState(snapshot)`, then
+call `engine.parseRecognition({ provider, language, segments })`. Each segment has a primary
+`transcript`, optional `confidence`, and optional `alternatives` containing the same fields.
+The result contains the chosen, cleaned `transcript` alongside the usual intents, errors and
+clarifications. Passing `null` to `syncLiveState` clears stale context. Recognition providers
+and microphone capture remain the host's responsibility.
+
+The Engine evaluates alternatives using validated intents and resolved Live entities, retaining
+provider order when evidence is tied. It only compares similar alternatives and does not substitute different spoken or numeric values
+or switch between different supported actions. It evaluates alternatives one segment at a time,
+and does not use confidence as a cross-provider probability. English corrections are conservative;
+other languages are passed through unchanged.
+
 ## Notes
 
 - NLP parsing is rule-based and validates intents against MIP v0.3. Ambiguous or unsupported phrases return errors.
