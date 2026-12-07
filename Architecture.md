@@ -87,6 +87,8 @@ engine.recordExecution(result.intents[0], "ok", details, contextRevision);
 
 `syncLiveState` applies authoritative snapshots, follows selection and renames by Live identity, and invalidates references whose objects or relationships are no longer valid. `parseText` accepts an optional explicit target override. `beginExecution` and `recordExecution` keep contextual commands from using stale in-flight state; successful operations update the LMO, while failed operations do not.
 
+Compound commands are parsed and validated as a complete ordered batch before they are sent. Existing track references and selection can be shared between clauses, and track flag changes are projected locally for subsequent toggles. If a clause fails or needs clarification, no intents are returned. The current MIP contract cannot refer to an unnamed newly created or duplicated object within the same batch, and the Remote Script continues the batch after an action fails. Dependent commands that cannot be identified safely must therefore be issued after Live synchronizes. A role-named new track can be referenced in the same batch only when session tracks are available and do not already match that role.
+
 The LMO reference includes the Live session and entity identity, type and parent, with ancestor identities for nested objects. It records whether the context came from Live selection or successful execution. Newly created objects are resolved against a subsequent snapshot before becoming the LMO.
 
 ## Supported Domains

@@ -252,6 +252,51 @@ test("contextual parameter repeats and selected-clip launches remain in the engi
     domain: "structure",
     intent: { action: "duplicate_scene", target: { scene_name: "Verse" } },
   }]);
+  assert.deepEqual(engine.parseText("play then delete it").intents, [
+    { domain: "transport", intent: { action: "play" } },
+    { domain: "structure", intent: { action: "delete_clip", target: { track_name: "Bass", clip_name: "Verse" } } },
+  ]);
+  assert.deepEqual(engine.parseText("play then launch it").intents, [
+    { domain: "transport", intent: { action: "play" } },
+    { domain: "performance", intent: { action: "trigger_clip", target: { track_name: "Bass" }, clip_name: "2" } },
+  ]);
+});
+
+test("resolves compound parameter clauses using the prior track and existing Live state", () => {
+  const engine = new MantraEngine();
+  engine.syncLiveState(state());
+  assert.deepEqual(engine.parseText("select bass and reduce cutoff and start playback").intents, [
+    { domain: "structure", intent: { action: "select_track", target: { track_name: "Bass" } } },
+    {
+      domain: "parameters",
+      intent: {
+        action: "decrease",
+        target: { track_name: "Bass", device_name: "Synth", parameter_index: 0 },
+        amount: 10,
+        relative_steps: true,
+      },
+    },
+    { domain: "transport", intent: { action: "play" } },
+  ]);
+  const unresolved = engine.parseText("select bass, load EQ and reduce cutoff");
+  assert.deepEqual(unresolved.intents, []);
+  assert.ok(unresolved.clarifications?.length);
+});
+
+test("does not bypass pending context or an audio-track instrument guard in a compound", () => {
+  const engine = new MantraEngine();
+  engine.syncLiveState(state({
+    entities: state().entities.map((entity) =>
+      entity.id === "bass" ? { ...entity, kind: "audio" } : entity),
+    selected_device: null,
+    selected_device_id: null,
+  }));
+  assert.deepEqual(engine.parseText("select bass and load piano").intents, []);
+  assert.ok(engine.parseText("select bass and load piano").clarifications?.length);
+  const pending = engine.parseText("create MIDI track").intents;
+  engine.beginExecution(pending);
+  assert.deepEqual(engine.parseText("play and solo it").intents, []);
+  assert.ok(engine.parseText("play and solo it").clarifications?.length);
 });
 
 test("does not resolve pronouns against a non-track LMO or retain a deleted object", () => {

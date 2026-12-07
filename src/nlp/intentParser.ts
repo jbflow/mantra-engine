@@ -245,7 +245,7 @@ const normalizeClause = (raw: string): Clause => {
   return { raw: normalized, normalized: normalized.toLowerCase() };
 };
 
-const splitClauses = (text: string): Clause[] => {
+export const splitClauses = (text: string): Clause[] => {
   const clauses: Clause[] = [];
   let start = 0;
   let quoted = false;
@@ -259,7 +259,8 @@ const splitClauses = (text: string): Clause[] => {
     if (text[i] === '"') quoted = !quoted;
     if (quoted) continue;
     const punctuation = /[;!?\n]/.test(text[i]) ||
-      (text[i] === "," && commandStart.test(text.slice(i + 1).trimStart())) ||
+      (text[i] === "," &&
+        commandStart.test(text.slice(i + 1).trimStart().replace(/^(?:and|then|also)\s+/i, ""))) ||
       (text[i] === "." && !(i > 0 && /\d/.test(text[i - 1]) && /\d/.test(text[i + 1] ?? "")));
     if (punctuation) {
       push(i);
@@ -267,10 +268,10 @@ const splitClauses = (text: string): Clause[] => {
       continue;
     }
     if (i > 0 && /\w/.test(text[i - 1])) continue;
-    const separator = text.slice(i).match(/^(?:and\s+then|then|and)\b\s*/i);
+    const separator = text.slice(i).match(/^(?:and\s+then|and\s+also|then|also|and)\b\s*/i);
     if (!separator) continue;
     const remainder = text.slice(i + separator[0].length);
-    if (/^then/i.test(separator[0]) || /then/i.test(separator[0]) ||
+    if (/^(?:then|also)/i.test(separator[0]) || /(?:then|also)/i.test(separator[0]) ||
         commandStart.test(remainder) || !remainder.trim()) {
       push(i);
       i += separator[0].length - 1;
@@ -773,9 +774,9 @@ const parseStructure = (
     return { domain: "structure", intent: { action, target } };
   }
 
-  const unary = clause.raw.match(/^(select|arm|disarm|mute|unmute|un-mute|solo|unsolo|un-solo|remove|delete)\s+(.+)$/i);
+  const unary = clause.raw.match(/^(select|arm|disarm|mute|unmute|un-mute|solo|unsolo|un-solo|remove|delete)(?:\s+(.+))?$/i);
   if (unary) {
-    const target = resolve(unary[2]);
+    const target = unary[2] ? resolve(unary[2]) : targetForSelectedTrack(context, previousTarget);
     if (!target) return null;
     const actions = {
       select: "select_track", arm: "arm_track", disarm: "disarm_track",
@@ -787,7 +788,8 @@ const parseStructure = (
     return { domain: "structure", intent: { action: actions[verb], target } };
   }
 
-  const rename = clause.raw.match(/^(?:rename|name)\s+(.+?)\s+to\s+"?([^"]+?)"?$/i);
+  const rename = clause.raw.match(/^(?:rename|name)\s+(.+?)\s+to\s+"?([^"]+?)"?$/i) ??
+    clause.raw.match(/^(?:rename|name)\s+((?:it|that|this))\s+"?([^"]+?)"?$/i);
   if (rename) {
     const target = resolve(rename[1]);
     return target ? { domain: "structure", intent: { action: "rename_track", target, name: rename[2].trim() } } : null;
@@ -812,6 +814,16 @@ const parseStructure = (
       : roleValues.includes(deviceRole as Role) ? "instrument" : "effect";
     if (!target || !device) return null;
     return { domain: "structure", intent: { action: "load_device", target, device, kind } };
+  }
+  const implicitLoad = clause.raw.match(/^(?:load|insert)\s+(?:(?:a|an|the)\s+)?(?:device\s+)?([^,]+)$/i);
+  if (implicitLoad && !/\b(?:and|on|onto|in|into|to|followed by)\b/i.test(implicitLoad[1])) {
+    const target = targetForSelectedTrack(context, previousTarget);
+    const device = implicitLoad[1].replace(/\s+(?:instrument|effect)$/i, "").replace(/^"|"$/g, "").trim();
+    const explicitKind = implicitLoad[1].match(/\s+(instrument|effect)$/i)?.[1].toLowerCase();
+    const role = device.toLowerCase().replace(/\s+/g, "_");
+    const kind = explicitKind === "instrument" || explicitKind === "effect"
+      ? explicitKind : roleValues.includes(role as Role) ? "instrument" : "effect";
+    if (target && device) return { domain: "structure", intent: { action: "load_device", target, device, kind } };
   }
   return null;
 };
@@ -1354,7 +1366,7 @@ const clarificationFor = (clause: Clause, context: ParseContext): string | undef
 
 const targetFromIntent = (intent: Intent): TargetRef | undefined => {
   if (intent.domain === "structure") {
-    if (intent.intent.action === "create_track") return { role: intent.intent.role };
+    if (intent.intent.action === "create_track") return intent.intent.role ? { role: intent.intent.role } : undefined;
     if (intent.intent.action === "duplicate_track" || intent.intent.action === "remove_track") return undefined;
     return intent.intent.target;
   }
@@ -1380,7 +1392,11 @@ const omitUndefined = <T>(value: T): T => {
   return value;
 };
 
-export const parseTextToIntents = (text: string, context: ParseContext = {}): ParseResult => {
+export const parseTextToIntents = (
+  text: string,
+  context: ParseContext = {},
+  resolveContextualClause?: (text: string, target: TargetRef | undefined, prior: readonly Intent[]) => ParseResult | undefined
+): ParseResult => {
   const intents: Intent[] = [];
   const errors: string[] = [];
   const clarifications: string[] = [];
@@ -1395,15 +1411,50 @@ export const parseTextToIntents = (text: string, context: ParseContext = {}): Pa
     return { intents: [], errors: ["Unclosed quotation mark"] };
   }
   const unquotedText = text.replace(/"[^"]*"/g, '""').trim();
-  if (/\b(?:and|then)\s*[.!?;]*$/i.test(unquotedText) &&
-      !/^(?:\s|[;.!?]|\band\b|\bthen\b)*$/i.test(unquotedText)) {
+  if (/\b(?:and|then|also)\s*[.!?;]*$/i.test(unquotedText) &&
+      !/^(?:\s|[;.!?]|\band\b|\bthen\b|\balso\b)*$/i.test(unquotedText)) {
     return { intents: [], errors: ["Incomplete command after conjunction"] };
   }
-  for (const clause of splitClauses(text)) {
+  let implicitBlocked = previousIntentRemovedTarget;
+  let nonTrackObject = false;
+  let loadedDevice = false;
+  const projectedContext: ParseContext = {
+    ...context,
+    tracks: context.tracks?.map((track) => ({ ...track })),
+  };
+  const clauses = splitClauses(text);
+  for (const clause of clauses) {
     const normalizedClause = normalizeClause(clause.raw);
-    const parsed = parseClause(normalizedClause, context, previousTarget);
+    if (nonTrackObject && (
+      /^(?:select|delete|remove|duplicate|rename|name|mute|unmute|solo|unsolo|arm|disarm)\s+(?:it|that|this)\b/i.test(normalizedClause.raw) ||
+      /^(?:increase|decrease|raise|lower|reduce|set|turn)\s+.+?\s+(?:by|to)\s+-?\d/i.test(normalizedClause.raw) &&
+        !/\b(?:on|in|with|of)\b/i.test(normalizedClause.raw)
+    )) {
+      clarifications.push("The result of the previous action cannot be identified safely before execution.");
+      continue;
+    }
+    if (loadedDevice && /^(?:increase|decrease|raise|lower|reduce|turn|set)\s+/i.test(normalizedClause.raw) &&
+      !/^(?:set\s+)?(?:tempo|bpm|time\s+signature)\b/i.test(normalizedClause.raw)) {
+      clarifications.push("The device must be identified after Live synchronizes.");
+      continue;
+    }
+    const clauseContext = implicitBlocked
+      ? { ...projectedContext, selectedTrack: null, selectedDevice: null } : projectedContext;
+    let parsed: Intent | null = null;
+    if (!implicitBlocked && clauses.length > 1 && resolveContextualClause) {
+      const contextual = resolveContextualClause(clause.raw, previousTarget, intents);
+      if (contextual?.errors?.length || contextual?.clarifications?.length) {
+        errors.push(...(contextual.errors ?? []));
+        clarifications.push(...(contextual.clarifications ?? []));
+        continue;
+      }
+      if (contextual?.intents.length === 1) parsed = contextual.intents[0];
+    }
+    parsed ??= parseClause(normalizedClause, clauseContext, previousTarget);
     if (!parsed) {
-      const clarification = clarificationFor(normalizedClause, context);
+      const clarification = implicitBlocked && /\b(?:it|that|this|copy)\b/i.test(normalizedClause.raw)
+        ? "The result of the previous action cannot be identified safely before execution."
+        : clarificationFor(normalizedClause, clauseContext);
       if (clarification) clarifications.push(clarification);
       else errors.push(`Unrecognized intent: "${clause.raw.trim()}"`);
       continue;
@@ -1415,14 +1466,50 @@ export const parseTextToIntents = (text: string, context: ParseContext = {}): Pa
       continue;
     }
 
+    const target = targetFromIntent(parsed);
+    if (target?.track_name && parseTrackIndex(target.track_name) && intents.some((intent) =>
+      intent.domain === "structure" &&
+      ["create_track", "duplicate_track", "remove_track"].includes(intent.intent.action))) {
+      clarifications.push("Track positions may change after the previous action. Specify a track name.");
+      continue;
+    }
     intents.push(omitUndefined(validation.data));
+    if (parsed.domain === "structure" && "target" in parsed.intent) {
+      const track = resolveContextTrack(parsed.intent.target, projectedContext);
+      if (track) {
+        const action = parsed.intent.action;
+        if (action === "mute" || action === "unmute") track.mute = action === "mute";
+        if (action === "solo" || action === "unsolo") track.solo = action === "solo";
+        if (action === "arm_track" || action === "disarm_track") track.arm = action === "arm_track";
+      }
+    }
+    const createdRole = parsed.domain === "structure" && parsed.intent.action === "create_track"
+      ? parsed.intent.role : undefined;
+    const roleMatch = createdRole && context.tracks ? matchContextTrack(createdRole, context) : undefined;
+    if (parsed.domain === "structure") {
+      nonTrackObject = ["load_device", "select_device", "rename_device", "delete_device",
+        "select_clip", "rename_clip", "delete_clip", "duplicate_clip",
+        "select_scene", "rename_scene", "delete_scene", "duplicate_scene"].includes(parsed.intent.action);
+      loadedDevice = parsed.intent.action === "load_device";
+    } else if (parsed.domain === "performance" || parsed.domain === "parameters") {
+      nonTrackObject = true;
+    }
     if (parsed.domain === "structure" &&
-        (parsed.intent.action === "duplicate_track" || parsed.intent.action === "remove_track")) {
+        (parsed.intent.action === "duplicate_track" || parsed.intent.action === "remove_track" ||
+          (parsed.intent.action === "create_track" &&
+            (!createdRole || !context.tracks || !!roleMatch?.ambiguous || !!roleMatch?.name)))) {
       previousTarget = undefined;
+      implicitBlocked = true;
     } else if (parsed.domain === "structure" && parsed.intent.action === "rename_track") {
-      previousTarget = { track_name: parsed.intent.name };
+      const existing = matchContextTrack(parsed.intent.name, context);
+      implicitBlocked = existing.ambiguous || !!existing.name;
+      previousTarget = implicitBlocked ? undefined : { track_name: parsed.intent.name };
     } else {
-      previousTarget = targetFromIntent(parsed) ?? previousTarget;
+      const target = targetFromIntent(parsed);
+      if (target) {
+        previousTarget = target;
+        implicitBlocked = false;
+      }
     }
   }
 

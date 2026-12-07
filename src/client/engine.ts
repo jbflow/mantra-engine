@@ -15,7 +15,7 @@ import {
   type MusicalContextSnapshot,
   type MusicalObjectEntity,
 } from "../context/lastMusicalObject.js";
-import { parseTextToIntents, type ParseContext, type ParseResult } from "../nlp/intentParser.js";
+import { parseTextToIntents, splitClauses, type ParseContext, type ParseResult } from "../nlp/intentParser.js";
 import { interpretRecognition, type RecognitionInput, type RecognitionResult } from "../nlp/recognition.js";
 
 type PendingObject = {
@@ -264,29 +264,32 @@ export class MantraEngine {
 
     const override = options.targetOverride ? this.lmo.resolve(options.targetOverride, snapshot) : null;
     const activeObject = override ?? this.lmo.current;
-    if ((this.pendingExecutions > 0 || this.pendingObject) && contextDependentCommand.test(text.trim())) {
+    const clauses = splitClauses(text);
+    if ((this.pendingExecutions > 0 || this.pendingObject) &&
+      clauses.some((clause) => contextDependentCommand.test(clause.raw.trim()))) {
       return { intents: [], clarifications: ["That action is still running. Please retry after Live synchronizes."] };
     }
     const contextualSnapshot = this.snapshotForOverride(snapshot, activeObject);
     const previousFocus = this.parameterFocus &&
       this.lmo.current?.reference.entityId === this.parameterFocus.parameter
       ? this.parameterFocus : undefined;
-    const parameterResult = contextualParameterCommand(text, contextualSnapshot, previousFocus);
+    const parameterResult = clauses.length <= 1
+      ? contextualParameterCommand(text, contextualSnapshot, previousFocus) : undefined;
     if (parameterResult) return parameterResult;
     const clipContext = activeObject?.reference.entityType === "clip" ||
       activeObject?.reference.entityType === "clip_slot" || /\bclip\b/i.test(text);
-    if (clipContext) {
+    if (clipContext && clauses.length <= 1) {
       const clipResult = contextualClipCommand(text, contextualSnapshot);
       if (clipResult) return clipResult;
     }
     const sceneContext = activeObject?.reference.entityType === "scene" || /\bscene\b/i.test(text);
-    if (sceneContext) {
+    if (sceneContext && clauses.length <= 1) {
       const sceneResult = contextualSceneCommand(text, contextualSnapshot);
       if (sceneResult) return sceneResult;
     }
-    const midiResult = contextualMidiCommand(text, contextualSnapshot);
+    const midiResult = clauses.length <= 1 ? contextualMidiCommand(text, contextualSnapshot) : undefined;
     if (midiResult) return midiResult;
-    const launchResult = contextualLaunch(text, contextualSnapshot);
+    const launchResult = clauses.length <= 1 ? contextualLaunch(text, contextualSnapshot) : undefined;
     if (launchResult) return launchResult;
 
     const lmoTrackId = activeObject?.reference.entityType === "track"
@@ -302,6 +305,7 @@ export class MantraEngine {
         contextualSnapshot.visible_track_ids.includes(entity.id)));
     const focusTrack = override ? trackForEntity(override.reference.entityId, contextualSnapshot)
       : lmoTrackEntity ?? selectedTrack;
+    const uniqueFocusTrack = focusTrack && findTrack({ track_name: focusTrack.name }, contextualSnapshot);
     const objectPronoun = text.trim().match(
       /^(delete|remove|duplicate|rename|mute|unmute|un-mute|solo|unsolo|un-solo|arm|disarm|select)\s+(?:it|that|this)[.!?]?$/i
     );
@@ -317,24 +321,59 @@ export class MantraEngine {
         ? contextualSnapshot.entities.find((entity) => entity.id === this.lmo.current?.reference.entityId)
         : contextualSnapshot.entities.find((entity) =>
           entity.type === "device" && entity.id === contextualSnapshot.selected_device_id);
-    const implicitLoad = /^(?:load|insert)\s+.+$/i.test(text.trim()) &&
+    const implicitLoad = clauses.length <= 1 && /^(?:load|insert)\s+.+$/i.test(text.trim()) &&
       !/\b(?:on|onto|in|into|to)\b/i.test(text) && !!focusTrack;
     const input = implicitLoad ? `${text.trim()} on ${focusTrack.name}` : text;
-    const previousIntent = focusTrack && activeObject && !override
-      ? { domain: "structure" as const, intent: { action: "mute" as const, target: { track_name: focusTrack.name } } }
+    const previousIntent = uniqueFocusTrack && activeObject && !override
+      ? { domain: "structure" as const, intent: { action: "mute" as const, target: { track_name: uniqueFocusTrack.name } } }
       : undefined;
     const parseContext: ParseContext = {
       tracks: contextualSnapshot.tracks,
       scenes: contextualSnapshot.scenes,
-      selectedTrack: focusTrack?.name ?? null,
+      selectedTrack: uniqueFocusTrack?.name ?? null,
       selectedDevice: focusDevice?.name ?? null,
       previousIntent,
     };
-    const parsed = parseTextToIntents(input, parseContext);
-    const implicitInstrumentLoad = implicitLoad && parsed.intents.some((intent) =>
-      intent.domain === "structure" && intent.intent.action === "load_device" &&
-      intent.intent.kind === "instrument");
-    if (implicitInstrumentLoad && focusTrack?.kind && focusTrack.kind !== "midi") {
+    const parsed = parseTextToIntents(input, parseContext, (clause, target, prior) => {
+      const noPriorObject = prior.every((intent) => intent.domain === "transport");
+      if (noPriorObject && activeObject && activeObject.reference.entityType !== "track") {
+        const contextual = activeObject.reference.entityType === "scene"
+          ? contextualSceneCommand(clause, contextualSnapshot)
+          : activeObject.reference.entityType === "clip" || activeObject.reference.entityType === "clip_slot"
+            ? contextualClipCommand(clause, contextualSnapshot) : undefined;
+        if (contextual) return contextual;
+        if (/^(?:delete|remove|duplicate)\s+(?:it|that|this)[.!?]?$/i.test(clause)) {
+          return { intents: [], clarifications: ["Which track or device should I use?"] };
+        }
+      }
+      if (noPriorObject) {
+        const launch = contextualLaunch(clause, contextualSnapshot);
+        if (launch) return launch;
+      }
+      if (!/^(?:increase|decrease|raise|lower|reduce|turn|bring|open)\b/i.test(clause) ||
+        /\b(?:on|in|with|of|by|to)\b/i.test(clause)) return undefined;
+      if (prior.some((intent) => intent.domain === "structure" &&
+        ["create_track", "duplicate_track", "load_device", "rename_track", "delete_device"].includes(intent.intent.action))) {
+        return { intents: [], clarifications: ["The device must be identified after Live synchronizes."] };
+      }
+      const track = target ? findTrack(target, contextualSnapshot) : focusTrack;
+      if (!track) return undefined;
+      const focused = {
+        ...contextualSnapshot,
+        selected_track_id: track.id,
+        selected_device_id: track.id === focusTrack?.id ? contextualSnapshot.selected_device_id : null,
+      };
+      return contextualParameterCommand(clause, focused, prior.length ? undefined : previousFocus);
+    });
+    const invalidImplicitInstrument = parsed.intents.some((intent, index) => {
+      if (intent.domain !== "structure" || intent.intent.action !== "load_device" ||
+        intent.intent.kind !== "instrument") return false;
+      const clause = clauses[index]?.raw ?? "";
+      if (!/^(?:load|insert)\s+/i.test(clause) || /\b(?:on|onto|in|into|to)\b/i.test(clause)) return false;
+      const track = findTrack(intent.intent.target, contextualSnapshot);
+      return !!track?.kind && track.kind !== "midi";
+    });
+    if (invalidImplicitInstrument) {
       return { intents: [], clarifications: ["Which MIDI track should I load that instrument onto?"] };
     }
     return parsed;

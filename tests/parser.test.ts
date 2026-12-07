@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { parseTextToIntents } from "../src/nlp/intentParser.js";
+import { EnvelopeSchema, IntentSchema } from "musical-intent-protocol";
+import { validateAndNormalize } from "../src/core/validator.js";
 
 test("parses multiple clauses into validated intents", () => {
   const result = parseTextToIntents("set tempo to 128 and play");
@@ -196,7 +198,7 @@ test("normalizes spoken variants and word numbers into executable MIP intents", 
       intent: { action: "decrease", target: { role: "drums", parameter_name: "volume" }, amount: 2, unit: "db" }
     }
   ]);
-  assert.deepEqual(parseTextToIntents("create MIDI bass track and load a piano onto it").intents, [
+  assert.deepEqual(parseTextToIntents("create MIDI bass track and load a piano onto it", { tracks: [] }).intents, [
     { domain: "structure", intent: { action: "create_track", role: "bass", type: "midi" } },
     { domain: "structure", intent: { action: "load_device", target: { role: "bass" }, device: "piano", kind: "instrument" } }
   ]);
@@ -328,4 +330,71 @@ test("uses requested quantization strength and rejects conflicting track relatio
     domain: "music", intent: { action: "quantize", target: { role: "bass" }, strength: 0.5 }
   }]);
   assert.ok(parseTextToIntents("add reverb to bass with drums").errors);
+});
+
+test("interprets ordered clauses with shared, explicit, and fuzzy track targets", () => {
+  const context = {
+    tracks: [
+      { index: 0, name: "808 Drums", mute: false, solo: false },
+      { index: 1, name: "Bass", mute: false, solo: false },
+    ],
+    selectedTrack: "Bass",
+  };
+  const result = parseTextToIntents("mute 808 Drumz, also solo and then unmute it; start playback", context);
+  assert.deepEqual(result.intents, [
+    { domain: "structure", intent: { action: "mute", target: { track_name: "808 Drums" } } },
+    { domain: "structure", intent: { action: "solo", target: { track_name: "808 Drums" } } },
+    { domain: "structure", intent: { action: "unmute", target: { track_name: "808 Drums" } } },
+    { domain: "transport", intent: { action: "play" } },
+  ]);
+  assert.deepEqual(parseTextToIntents("rename track two to guitar and delete track one", context).intents, [
+    { domain: "structure", intent: { action: "rename_track", target: { track_name: "2" }, name: "guitar" } },
+    { domain: "structure", intent: { action: "remove_track", target: { track_name: "1" } } },
+  ]);
+  assert.deepEqual(parseTextToIntents("rename bass to low bass and arm it", context).intents, [
+    { domain: "structure", intent: { action: "rename_track", target: { track_name: "Bass" }, name: "low bass" } },
+    { domain: "structure", intent: { action: "arm_track", target: { track_name: "low bass" } } },
+  ]);
+  const normalized = validateAndNormalize(result.intents, "test");
+  assert.equal(normalized.issues, undefined);
+  assert.equal(normalized.envelopes.length, result.intents.length);
+  for (const [index, envelope] of normalized.envelopes.entries()) {
+    assert.ok(IntentSchema.safeParse(result.intents[index]).success);
+    assert.ok(EnvelopeSchema.safeParse(envelope).success);
+    assert.deepEqual({ domain: envelope.domain, intent: envelope.intent }, result.intents[index]);
+  }
+});
+
+test("projects repeated track toggles without modifying session state", () => {
+  const context = { tracks: [{ index: 0, name: "Bass", mute: false }], selectedTrack: "Bass" };
+  assert.deepEqual(parseTextToIntents("mute bass and toggle mute it and toggle mute it", context).intents, [
+    { domain: "structure", intent: { action: "mute", target: { track_name: "Bass" } } },
+    { domain: "structure", intent: { action: "unmute", target: { track_name: "Bass" } } },
+    { domain: "structure", intent: { action: "mute", target: { track_name: "Bass" } } },
+  ]);
+  assert.equal(context.tracks[0].mute, false);
+});
+
+test("rejects unsafe dependencies and invalid compound clauses atomically", () => {
+  const context = {
+    tracks: [{ index: 0, name: "Bass" }, { index: 1, name: "Guitar" }],
+    selectedTrack: "Bass",
+  };
+  for (const text of [
+    "create a MIDI track and name it drums",
+    "create bass track and arm it",
+    "duplicate the guitar track, rename the copy lead and arm it",
+    "load reverb and mute it",
+    "load reverb and reduce gain by 5",
+    "load reverb and reduce gain on bass by 5",
+    "delete track 1 and mute track 2",
+    "mute bass and increase volume to 5",
+    "mute bass and move it below guitar",
+    "mute bass also",
+  ]) {
+    const result = parseTextToIntents(text, context);
+    assert.deepEqual(result.intents, [], text);
+    assert.ok(result.errors?.length || result.clarifications?.length, text);
+  }
+  assert.deepEqual(parseTextToIntents("create bass track and delete it").intents, []);
 });
