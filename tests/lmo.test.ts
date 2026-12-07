@@ -130,6 +130,38 @@ test("uses Live selection as an implicit track target without overriding explici
   });
 });
 
+test("loads implicit instruments on the selected MIDI track and preserves explicit destinations", () => {
+  const engine = new MantraEngine();
+  engine.syncLiveState(state({
+    entities: state().entities.map((entity) =>
+      entity.id === "bass" ? { ...entity, kind: "midi" } : entity),
+    selected_device: null,
+    selected_device_id: null,
+  }));
+  assert.deepEqual(engine.parseText("load piano").intents[0]?.intent, {
+    action: "load_device",
+    target: { track_name: "Bass" },
+    device: "piano",
+    kind: "instrument",
+  });
+
+  engine.syncLiveState(state({
+    entities: state().entities.map((entity) =>
+      entity.id === "bass" ? { ...entity, kind: "audio" } : entity),
+    selected_device: null,
+    selected_device_id: null,
+  }));
+  assert.deepEqual(engine.parseText("load piano").clarifications, [
+    "Which MIDI track should I load that instrument onto?",
+  ]);
+  assert.deepEqual(engine.parseText("load piano on Lead").intents[0]?.intent.target, {
+    track_name: "Lead",
+  });
+  assert.deepEqual(engine.parseText("load Compressor").intents[0]?.intent.target, {
+    track_name: "Bass",
+  });
+});
+
 test("asks for clarification when selection cannot identify a unique target", () => {
   const engine = new MantraEngine();
   engine.syncLiveState(state({

@@ -330,7 +330,14 @@ export class MantraEngine {
       selectedDevice: focusDevice?.name ?? null,
       previousIntent,
     };
-    return parseTextToIntents(input, parseContext);
+    const parsed = parseTextToIntents(input, parseContext);
+    const implicitInstrumentLoad = implicitLoad && parsed.intents.some((intent) =>
+      intent.domain === "structure" && intent.intent.action === "load_device" &&
+      intent.intent.kind === "instrument");
+    if (implicitInstrumentLoad && focusTrack?.kind && focusTrack.kind !== "midi") {
+      return { intents: [], clarifications: ["Which MIDI track should I load that instrument onto?"] };
+    }
+    return parsed;
   }
 
   recordExecution(
