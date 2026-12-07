@@ -98,6 +98,18 @@ test("supports segments, provider-neutral inputs, selection and follow-ups witho
   assert.deepEqual(engine.parseRecognition(recognition("a bit more")).intents, []);
 });
 
+test("evaluates alternatives against the complete ordered compound transcript", () => {
+  const engine = new MantraEngine();
+  engine.syncLiveState(state);
+  const result = engine.parseRecognition(recognition("mute the base and play", ["mute the bass and play"]));
+
+  assert.equal(result.transcript, "mute the bass and play");
+  assert.deepEqual(result.intents.map(({ domain, intent }) => [domain, intent.action]), [
+    ["structure", "mute"],
+    ["transport", "play"],
+  ]);
+});
+
 test("retains conservative musical corrections and protects names and non-English input", () => {
   for (const [input, expected] of [
     ["add a saw tooth oscillator to the synth", "add a sawtooth oscillator to the synth"],
@@ -109,6 +121,7 @@ test("retains conservative musical corrections and protects names and non-Englis
     ["adjust the side chain compression on the track", "adjust the sidechain compression on the track"],
     ["move the notes in the piano role", "move the notes in the piano roll"],
     ["create a mid ee track", "create a MIDI track"],
+    ["create a mini track", "create a MIDI track"],
     ["change the cord progression on the piano", "change the chord progression on the piano"],
     ["transpose the bass guitar by two semi tones", "transpose the bass guitar by two semitones"],
     ["quant eyes the midi clips", "quantize the midi clips"],
@@ -126,4 +139,9 @@ test("retains conservative musical corrections and protects names and non-Englis
   const engine = new MantraEngine();
   assert.equal(engine.parseRecognition({ language: "fr-FR", segments: [{ transcript: "metro gnome on" }] }).transcript, "metro gnome on");
   assert.equal(engine.parseRecognition(recognition("metro gnome on", [], "whisper")).transcript, "metronome on");
+  const miniTrack = engine.parseRecognition(recognition("create a mini track"));
+  assert.equal(miniTrack.transcript, "create a MIDI track");
+  assert.deepEqual(miniTrack.intents, [{
+    domain: "structure", intent: { action: "create_track", type: "midi" },
+  }]);
 });

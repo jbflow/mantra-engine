@@ -296,8 +296,12 @@ export class MantraEngine {
       ? contextualSnapshot.entities.find((entity) =>
         entity.type === "track" && entity.id === lmoTrackId)
       : undefined;
+    const selectedTrack = contextualSnapshot.entities.find((entity) =>
+      entity.type === "track" && entity.id === contextualSnapshot.selected_track_id &&
+      (!contextualSnapshot.visible_track_ids ||
+        contextualSnapshot.visible_track_ids.includes(entity.id)));
     const focusTrack = override ? trackForEntity(override.reference.entityId, contextualSnapshot)
-      : lmoTrackEntity;
+      : lmoTrackEntity ?? selectedTrack;
     const objectPronoun = text.trim().match(
       /^(delete|remove|duplicate|rename|mute|unmute|un-mute|solo|unsolo|un-solo|arm|disarm|select)\s+(?:it|that|this)[.!?]?$/i
     );
@@ -311,7 +315,8 @@ export class MantraEngine {
       ? deviceForEntity(override.reference.entityId, contextualSnapshot)
       : this.lmo.current?.reference.entityType === "device"
         ? contextualSnapshot.entities.find((entity) => entity.id === this.lmo.current?.reference.entityId)
-        : undefined;
+        : contextualSnapshot.entities.find((entity) =>
+          entity.type === "device" && entity.id === contextualSnapshot.selected_device_id);
     const implicitLoad = /^(?:load|insert)\s+.+$/i.test(text.trim()) &&
       !/\b(?:on|onto|in|into|to)\b/i.test(text) && !!focusTrack;
     const input = implicitLoad ? `${text.trim()} on ${focusTrack.name}` : text;

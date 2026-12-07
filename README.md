@@ -53,4 +53,4 @@ other languages are passed through unchanged.
 - The Engine is a library, not a standalone server; it does not own network transport.
 - Normalized envelopes use version `0.3`; consumers of envelopes must support MIP v0.3.
 - A parsing error rejects the entire utterance; the host application should not send partial intents.
-- MIP v0.3 has no track/device move or positional relationship action, requires a role when creating a track, and requires an amount for parameter changes. Such requests need clarification or a protocol extension rather than a guessed intent. A newly created or duplicated track cannot be referenced by pronoun until its identity is known.
+- MIP v0.3 has no track/device move or positional relationship action, and requires an amount for parameter changes. Such requests need clarification or a protocol extension rather than a guessed intent. Track creation may omit the role for Audio, MIDI, and Return tracks. A newly created or duplicated track cannot be referenced by pronoun until its identity is known.

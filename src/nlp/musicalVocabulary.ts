@@ -84,6 +84,7 @@ export const musicalCorrections: ReadonlyArray<{ pattern: RegExp; replacement: s
   { pattern: /\bsea?quencer\b/gi, replacement: 'sequencer' },
   { pattern: /\bsea?quencers\b/gi, replacement: 'sequencers' },
   { pattern: /\bmid ee(?=\s+(?:notes?|tracks?|clips?|controllers?)\b)/gi, replacement: 'MIDI' },
+  { pattern: /\bmini(?=\s+tracks?\b)/gi, replacement: 'MIDI' },
   { pattern: /\bpiano role(?=\b)/gi, replacement: 'piano roll' },
   { pattern: /\bcord(?=\s+progressions?\b)/gi, replacement: 'chord' },
   { pattern: /\bkey board(?=\s+(?:tracks?|instruments?|controllers?))\b/gi, replacement: 'keyboard' },

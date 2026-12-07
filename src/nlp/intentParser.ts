@@ -398,7 +398,7 @@ const parseTrackReference = (
   implicitTarget?: TargetRef
 ): TargetRef | undefined => {
   const phrase = text.trim().replace(/^(?:the|a|an)\s+/i, "").trim();
-  if (/^(?:it|that|this|selected|current)(?:\s+track)?$/i.test(phrase)) {
+  if (/^(?:it|that|this|selected|current)(?:\s+track)?$|^track$/i.test(phrase)) {
     return implicitTarget ?? (context.selectedTrack ? { track_name: context.selectedTrack } : undefined);
   }
   const trackFirst = phrase.match(/^track\s+"?([^"]+?)"?$/i);
@@ -588,14 +588,16 @@ const parseStructure = (
     targetForSelectedTrack(context, previousTarget)
   );
   const create = clause.raw.match(
-    /^(?:create|add|new)\s+(?:(?:a|an)\s+)?(?:(audio|midi)\s+)?(?:(.+?)\s+track|track\s+(?:for\s+)?(.+))$/i
+    /^(?:create|add|new)\s+(?:(?:a|an)\s+)?(?:(audio|midi|return)\s+)?(?:(.+?)\s+)?track(?:\s+(?:for\s+)?(.+))?$/i
   );
   if (create) {
-    const role = (create[2] ?? create[3]).trim().toLowerCase().replace(/\s+/g, "_");
-    if (roleValues.includes(role as Role)) {
-      const type = create[1]?.toLowerCase() as "audio" | "midi" | undefined;
+    const rawRole = create[2] ?? create[3];
+    const role = rawRole?.trim().toLowerCase().replace(/\s+/g, "_");
+    const type = create[1]?.toLowerCase() as "audio" | "midi" | "return" | undefined;
+    if (role && roleValues.includes(role as Role)) {
       return { domain: "structure", intent: { action: "create_track", role: role as Role, ...(type ? { type } : {}) } };
     }
+    if (!role && type) return { domain: "structure", intent: { action: "create_track", type } };
   }
 
   const renameScene = clause.raw.match(
@@ -800,6 +802,7 @@ const parseStructure = (
   }
   const load = clause.raw.match(/^(?:load|add|insert)\s+(?:(?:a|an|the)\s+)?(?:device\s+)?(.+?)\s+(?:on|onto|in|into|to)\s+(.+)$/i);
   if (load) {
+    if (/,|\b(?:and|followed by)\b/i.test(load[1])) return null;
     const target = resolve(load[2]);
     const device = load[1].replace(/\s+(?:instrument|effect)$/i, "").replace(/^"|"$/g, "").trim();
     const explicitKind = load[1].match(/\s+(instrument|effect)$/i)?.[1].toLowerCase();
@@ -1291,8 +1294,11 @@ const parseClause = (
 
 const clarificationFor = (clause: Clause, context: ParseContext): string | undefined => {
   const text = clause.normalized;
-  if (/^(?:create|add|new)\s+(?:(?:a|an)\s+)?(?:(?:audio|midi)\s+)?track$/.test(text)) {
-    return "Which track role should I create? For example, 'create MIDI bass track'.";
+  if (/^(?:create|add|new)\s+(?:(?:a|an)\s+)?track$/.test(text)) {
+    return "Should I create an Audio, MIDI, or Return track?";
+  }
+  if (/^rename\s+(?:the\s+)?track\s+to\b/.test(text) && !context.selectedTrack) {
+    return "Which track should I rename?";
   }
   if (/^(?:mute|unmute|un-mute|solo|unsolo|un-solo|arm|disarm|select|remove|delete|duplicate)$/.test(text)) {
     return "Which track should I use?";
@@ -1305,6 +1311,10 @@ const clarificationFor = (clause: Clause, context: ParseContext): string | undef
     return "I need the current session state to toggle that track safely.";
   }
   if (/^(?:load|add|insert)\s+.+$/i.test(text) && !/\b(?:on|onto|in|into|to)\b/.test(text)) {
+    return "Which track should I load that device onto?";
+  }
+  const loadTarget = text.match(/^(?:load|add|insert)\s+.+?\s+(?:on|onto|in|into|to)\s+(.+)$/i);
+  if (loadTarget && matchContextTrack(loadTarget[1], context).ambiguous) {
     return "Which track should I load that device onto?";
   }
   if (/^(?:increase|decrease|raise|lower|reduce|set|turn up|turn down)\b/.test(text) &&

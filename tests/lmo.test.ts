@@ -105,6 +105,48 @@ test("an explicit target overrides prior LMO context", () => {
   assert.equal(engine.lastMusicalObject?.reference.entityId, "lead");
 });
 
+test("uses Live selection as an implicit track target without overriding explicit targets", () => {
+  const engine = new MantraEngine();
+  engine.syncLiveState(state({
+    selected_device: null,
+    selected_device_id: null,
+  }));
+  assert.deepEqual(engine.parseText("load Compressor").intents[0]?.intent, {
+    action: "load_device",
+    target: { track_name: "Bass" },
+    device: "Compressor",
+    kind: "effect",
+  });
+  assert.deepEqual(engine.parseText("load Compressor on Lead").intents[0]?.intent, {
+    action: "load_device",
+    target: { track_name: "Lead" },
+    device: "Compressor",
+    kind: "effect",
+  });
+  assert.deepEqual(engine.parseText("rename track to Low Bass").intents[0]?.intent, {
+    action: "rename_track",
+    target: { track_name: "Bass" },
+    name: "Low Bass",
+  });
+});
+
+test("asks for clarification when selection cannot identify a unique target", () => {
+  const engine = new MantraEngine();
+  engine.syncLiveState(state({
+    entities: [
+      { id: "bass", type: "track", name: "Bass", parent_id: "session", index: 0 },
+      { id: "bass-copy", type: "track", name: "Bass", parent_id: "session", index: 1 },
+    ],
+    visible_track_ids: ["bass", "bass-copy"],
+    tracks: [{ index: 0, name: "Bass" }, { index: 1, name: "Bass" }],
+    selected_device: null,
+    selected_device_id: null,
+  }));
+
+  assert.deepEqual(engine.parseText("load Compressor").intents, []);
+  assert.ok(engine.parseText("load Compressor").clarifications?.length);
+});
+
 test("blocks contextual commands during execution and invalidates hidden LMO targets", () => {
   const engine = new MantraEngine();
   engine.syncLiveState(state({ selected_device: null, selected_device_id: null }));

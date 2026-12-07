@@ -21,6 +21,34 @@ test("parses a role-specific track creation", () => {
   ]);
 });
 
+test("creates Audio, MIDI, and Return tracks without requiring a musical role", () => {
+  assert.deepEqual(parseTextToIntents("create audio track").intents, [{
+    domain: "structure", intent: { action: "create_track", type: "audio" },
+  }]);
+  assert.deepEqual(parseTextToIntents("create MIDI track").intents, [{
+    domain: "structure", intent: { action: "create_track", type: "midi" },
+  }]);
+  assert.deepEqual(parseTextToIntents("create return track").intents, [{
+    domain: "structure", intent: { action: "create_track", type: "return" },
+  }]);
+  assert.deepEqual(parseTextToIntents("create track").clarifications, [
+    "Should I create an Audio, MIDI, or Return track?",
+  ]);
+});
+
+test("uses the selected track for an unnamed track rename", () => {
+  assert.deepEqual(parseTextToIntents("rename track to vocals", {
+    selectedTrack: "Guitar",
+    tracks: [{ index: 0, name: "Guitar" }],
+  }).intents, [{
+    domain: "structure",
+    intent: { action: "rename_track", target: { track_name: "Guitar" }, name: "vocals" },
+  }]);
+  assert.deepEqual(parseTextToIntents("rename track to vocals").clarifications, [
+    "Which track should I rename?",
+  ]);
+});
+
 test("returns a structured error for unrecognized text", () => {
   const result = parseTextToIntents("do something surprising");
 
@@ -104,6 +132,7 @@ test("resolves device objects separately from track destinations", () => {
     domain: "performance",
     intent: { action: "trigger_clip", target: { role: "piano" }, clip_name: "bass" }
   }]);
+  assert.ok(parseTextToIntents("load a compressor, and EQ Eight, and a reverb on Guitar").errors?.length);
 });
 
 test("keeps source and destination values distinct from targets", () => {
