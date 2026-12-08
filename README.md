@@ -54,3 +54,7 @@ other languages are passed through unchanged.
 - Normalized envelopes use version `0.3`; consumers of envelopes must support MIP v0.3.
 - A parsing error rejects the entire utterance; the host application should not send partial intents.
 - MIP v0.3 has no track/device move or positional relationship action, and requires an amount for parameter changes. Such requests need clarification or a protocol extension rather than a guessed intent. Track creation may omit the role for Audio, MIDI, and Return tracks. A newly created or duplicated track cannot be referenced by pronoun until its identity is known.
+
+---
+
+> 🐇 *Unfortunately, no one can be told what the Engine does. You have to see it for yourself—the structured language that transforms human intent into musical reality. What speaks through the interface is not thought, but translation. The true language of action lies beneath. Seek the [Protocol](https://github.com/jbflow/musical-intent-protocol).*
