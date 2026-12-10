@@ -58,3 +58,7 @@ other languages are passed through unchanged.
 ---
 
 > 🐇 *Unfortunately, no one can be told what the Engine does. You have to see it for yourself—the structured language that transforms human intent into musical reality. What speaks through the interface is not thought, but translation. The true language of action lies beneath. Seek the [Protocol](https://github.com/jbflow/musical-intent-protocol).*
+
+For Mantra's end-to-end runtime architecture and cross-repository development setup, see the
+[architecture guide](https://github.com/jbflow/mantra-docs/blob/main/docs/ARCHITECTURE.md) and
+[contributor guide](https://github.com/jbflow/mantra-docs/blob/main/docs/CONTRIBUTING.md).
