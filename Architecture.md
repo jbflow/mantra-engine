@@ -27,7 +27,7 @@ The engine currently runs as a library in the frontend process; a standalone Eng
 - **Host-agnostic**: No DAW-specific logic (Ableton integration is in separate repo)
 - **Browser and Node.js compatible**: Engine logic runs without browser or Ableton APIs
 - **Schema-driven**: All parsing validated against MIP v0.3 schema
-- **Minimal dependencies**: Only `musical-intent-protocol` and `zod`
+- **Minimal dependencies**: Only `musical-intent-protocol`
 
 ## Project Structure
 
@@ -39,13 +39,16 @@ src/
 │   ├── lastMusicalObject.ts   # LMO identity, relationships and lifecycle
 │   └── contextualCommands.ts  # Contextual parameter and launch resolution
 ├── nlp/
-│   ├── intentParser.ts        # Main NLP parser
-│   └── domains/               # Domain-specific parsers
-├── core/
-│   ├── validator.ts           # Zod validation & normalization
-│   ├── router.ts              # Intent routing
-│   ├── state.ts               # Session state scaffolding
-│   └── logger.ts              # Structured logging
+│   ├── parser/
+│   │   ├── intentParser.ts    # Parse orchestration (clause loop, session projection)
+│   │   ├── clauseParser.ts    # Dispatches one clause to the domain parsers
+│   │   ├── clarifications.ts  # Clarification questions for incomplete commands
+│   │   ├── parseTypes.ts      # ParseContext / ParseResult types
+│   │   └── support/           # Clause splitting, target resolution, parser vocabulary
+│   ├── domains/               # One parser per protocol domain
+│   └── recognition/           # Speech alternatives, musical normalization and vocabulary
+├── validation/
+│   └── validator.ts           # Schema validation & envelope normalization
 ├── types/
 │   └── protocol.ts            # MIDI action payload type
 └── index.ts                   # Public exports
