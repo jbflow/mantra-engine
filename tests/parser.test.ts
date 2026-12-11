@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseTextToIntents } from "../src/nlp/intentParser.js";
+import { parseTextToIntents } from "../src/nlp/parser/intentParser.js";
 import { EnvelopeSchema, IntentSchema } from "musical-intent-protocol";
 import { validateAndNormalize } from "../src/validation/validator.js";
 

@@ -1,5 +1,5 @@
 import { musicalCorrections, musicalNouns, musicalVerbs, productionContext } from './musicalVocabulary.js';
-import { parseTextToIntents } from './intentParser.js';
+import { parseTextToIntents } from '../parser/intentParser.js';
 import { mipSchemaV0_3 } from 'musical-intent-protocol';
 
 export { musicalContextAnchor } from './musicalVocabulary.js';

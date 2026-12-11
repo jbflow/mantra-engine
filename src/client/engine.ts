@@ -15,8 +15,8 @@ import {
   type MusicalContextSnapshot,
   type MusicalObjectEntity,
 } from "../context/lastMusicalObject.js";
-import { parseTextToIntents, splitClauses, type ParseContext, type ParseResult } from "../nlp/intentParser.js";
-import { interpretRecognition, type RecognitionInput, type RecognitionResult } from "../nlp/recognition.js";
+import { parseTextToIntents, splitClauses, type ParseContext, type ParseResult } from "../nlp/parser/intentParser.js";
+import { interpretRecognition, type RecognitionInput, type RecognitionResult } from "../nlp/recognition/recognition.js";
 
 type PendingObject = {
   intent: Intent;

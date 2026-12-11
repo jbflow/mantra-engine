@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { MantraEngine, type RecognitionInput } from "../src/index.js";
-import { normalizeSpeechTranscript } from "../src/nlp/musicalNormalization.js";
+import { normalizeSpeechTranscript } from "../src/nlp/recognition/musicalNormalization.js";
 
 const state = {
   session_id: "s",

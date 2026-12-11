@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseTextToIntents } from "../src/nlp/intentParser.js";
+import { parseTextToIntents } from "../src/nlp/parser/intentParser.js";
 
 const cases: Array<{ domain: string; action: string; text: string }> = [
   { domain: "transport", action: "play", text: "play" },

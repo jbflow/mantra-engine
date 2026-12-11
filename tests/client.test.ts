@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { MantraEngine } from "../src/client/engine.js";
-import { parseTextToIntents } from "../src/nlp/intentParser.js";
+import { parseTextToIntents } from "../src/nlp/parser/intentParser.js";
 
 test("MantraEngine parses text without owning transport", () => {
   const engine = new MantraEngine();

@@ -1,5 +1,5 @@
 import { IntentSchema } from "musical-intent-protocol";
-import type { ParseResult } from "./intentParser.js";
+import type { ParseResult } from "../parser/intentParser.js";
 import { normalizeSpeechTranscript } from "./musicalNormalization.js";
 
 export type RecognitionAlternative = { transcript: string; confidence?: number };
