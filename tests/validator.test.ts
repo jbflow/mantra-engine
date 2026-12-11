@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { makeEnvelope } from "musical-intent-protocol";
-import { validateAndNormalize } from "../src/core/validator.js";
+import { validateAndNormalize } from "../src/validation/validator.js";
 
 test("normalizes valid intents into MIP envelopes", () => {
   const result = validateAndNormalize(

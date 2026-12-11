@@ -11,5 +11,5 @@ export type {
   MusicalObjectReference,
   MusicalObjectType
 } from "./context/lastMusicalObject.js";
-export { validateAndNormalize } from "./core/validator.js";
+export { validateAndNormalize } from "./validation/validator.js";
 export type { MidiActionPayload } from "./types/protocol.js";

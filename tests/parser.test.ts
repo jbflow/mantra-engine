@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { parseTextToIntents } from "../src/nlp/intentParser.js";
 import { EnvelopeSchema, IntentSchema } from "musical-intent-protocol";
-import { validateAndNormalize } from "../src/core/validator.js";
+import { validateAndNormalize } from "../src/validation/validator.js";
 
 test("parses multiple clauses into validated intents", () => {
   const result = parseTextToIntents("set tempo to 128 and play");
