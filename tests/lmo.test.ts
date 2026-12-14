@@ -374,6 +374,26 @@ test("resolves selected nested parameters and refuses ambiguity while using defa
   assert.equal(engine.parseText("turn cutoff down").intents[0]?.intent.amount, 10);
 });
 
+test("resolves corrected parameter names after an actually prefix", () => {
+  const engine = new MantraEngine();
+  engine.syncLiveState(state({
+    entities: [
+      ...state().entities,
+      { id: "resonance", type: "parameter", name: "Resonance", parent_id: "synth", index: 1,
+        display_value: 40, is_quantized: false },
+    ],
+  }));
+  const cutoff = engine.parseText("turn cutoff down").intents[0];
+  engine.recordExecution(cutoff, "ok");
+
+  assert.deepEqual(engine.parseText("actually, open the resonance up").intents[0]?.intent, {
+    action: "increase",
+    target: { track_name: "Bass", device_name: "Synth", parameter_index: 1 },
+    amount: 10,
+    relative_steps: true,
+  });
+});
+
 test("uses selected-device and device-name context for spoken parameter references", () => {
   const snapshot = state({
     entities: [

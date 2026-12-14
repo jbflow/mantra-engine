@@ -277,7 +277,8 @@ export class MantraEngine {
     const previousFocus = this.parameterFocus &&
       this.lmo.current?.reference.entityId === this.parameterFocus.parameter
       ? this.parameterFocus : undefined;
-    const parameterResult = clauses.length <= 1
+    const hasCorrectionPrefix = /^actually,?\s+/i.test(text.trim());
+    const parameterResult = clauses.length <= 1 || hasCorrectionPrefix
       ? contextualParameterCommand(text, contextualSnapshot, previousFocus) : undefined;
     if (parameterResult) return parameterResult;
     const clipContext = activeObject?.reference.entityType === "clip" ||
