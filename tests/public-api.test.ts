@@ -21,6 +21,7 @@ test("exports the engine API and the complete MIP domain list", () => {
     "instrumentation",
     "time_point",
     "timbre",
-    "parameters"
+    "parameters",
+    "browser"
   ]);
 });

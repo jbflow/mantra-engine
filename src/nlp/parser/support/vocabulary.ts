@@ -147,4 +147,4 @@ export const numberWords: Record<string, number> = {
   ninety: 90
 };
 
-export const commandStart = /^(?:play|stop|record|toggle|set|locate|loop|metronome|create|add|new|select|arm|disarm|mute|unmute|un-mute|solo|unsolo|un-solo|rename|name|delete|remove|duplicate|load|insert|move|route|copy|quantize|transpose|edit|transform|map|trigger|summarize|describe|query|list|make|increase|decrease|raise|lower|reduce|turn|humanize|start|begin|resume|pause|halt|switch|focus|choose|launch|fire|silence|unsilence)\b/i;
+export const commandStart = /^(?:play|stop|record|toggle|set|locate|loop|metronome|create|add|new|select|arm|disarm|mute|unmute|un-mute|solo|unsolo|un-solo|rename|name|delete|remove|duplicate|load|insert|move|route|copy|quantize|transpose|edit|transform|map|trigger|summarize|describe|query|list|make|increase|decrease|raise|lower|reduce|turn|humanize|start|begin|resume|pause|halt|switch|focus|choose|launch|fire|silence|unsilence|show|hide|group|undo|redo|browse|open|navigate|search|find|go|jump)\b/i;

@@ -4,6 +4,42 @@ import { type ParseContext } from "../parser/parseTypes.js";
 import { findContextName, parseTrackReference, resolveContextTrack } from "../parser/support/targets.js";
 
 export const parsePerformance = (clause: Clause, context: ParseContext, previousTarget?: TargetRef): Intent | null => {
+  if (/^stop\s+all\s+clips$/i.test(clause.raw)) {
+    return { domain: "performance", intent: { action: "stop_all_clips" } };
+  }
+  const stopClip = clause.raw.match(/^stop\s+clip\s+(.+?)\s+(?:on|in)\s+(.+)$/i);
+  if (stopClip) {
+    const target = parseTrackReference(stopClip[2], context, previousTarget);
+    if (target) {
+      return {
+        domain: "performance",
+        intent: { action: "stop_clip", target: { ...target, clip_name: stopClip[1].trim() } },
+      };
+    }
+  }
+  const stopScene = clause.raw.match(/^stop\s+scene\s+(.+)$/i);
+  if (stopScene) {
+    return {
+      domain: "performance",
+      intent: { action: "stop_scene", target: { scene_name: stopScene[1].trim() } },
+    };
+  }
+  const recordClip = clause.raw.match(
+    /^record\s+(?:(\d+(?:\.\d+)?)\s+beat\s+)?clip\s+(?:on|in)\s+(.+)$/i,
+  );
+  if (recordClip) {
+    const target = parseTrackReference(recordClip[2], context, previousTarget);
+    if (target) {
+      return {
+        domain: "performance",
+        intent: {
+          action: "record_clip",
+          target,
+          ...(recordClip[1] ? { length_beats: Number(recordClip[1]) } : {}),
+        },
+      };
+    }
+  }
   const scene = clause.raw.match(/^trigger\s+scene\s+"?([\w\s_-]+)"?$/i);
   if (scene) {
     const name = scene[1].trim();

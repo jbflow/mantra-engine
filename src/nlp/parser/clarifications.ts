@@ -59,5 +59,15 @@ export const clarificationFor = (clause: Clause, context: ParseContext): string 
   if (/^(?:trigger|launch|fire)\s+clip\s+.+$/i.test(text) && !/\b(?:on|in)\b/.test(text)) {
     return "Which track contains that clip?";
   }
+  if (/^(?:search|find)(?:\s+(?:the\s+)?browser)?\s+(?:for\s*)?$/.test(text)) {
+    return "What should I search for in the Live browser?";
+  }
+  if (/^(?:load|insert|add)\s+(?:the\s+)?(?:selected|current)\s+browser\s+item$/.test(text) &&
+      !context.selectedTrack) {
+    return "Which track should I load the browser item onto?";
+  }
+  if (/^(?:move|route)\b/.test(text)) {
+    return "Specify the source and destination, for example 'move bass below drums'.";
+  }
   return undefined;
 };

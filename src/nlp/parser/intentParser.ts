@@ -105,9 +105,12 @@ export const parseTextToIntents = (
     const roleMatch = createdRole && context.tracks ? matchContextTrack(createdRole, context) : undefined;
     if (parsed.domain === "structure") {
       nonTrackObject = ["load_device", "select_device", "rename_device", "delete_device",
-        "select_clip", "rename_clip", "delete_clip", "duplicate_clip",
-        "select_scene", "rename_scene", "delete_scene", "duplicate_scene"].includes(parsed.intent.action);
-      loadedDevice = parsed.intent.action === "load_device";
+        "duplicate_device", "move_device", "create_rack", "select_chain", "move_chain",
+        "duplicate_chain", "delete_chain", "select_clip", "create_clip", "rename_clip",
+        "delete_clip", "duplicate_clip", "move_clip", "set_clip_properties",
+        "create_scene", "select_scene", "rename_scene", "delete_scene", "duplicate_scene",
+        "move_scene"].includes(parsed.intent.action);
+      loadedDevice = parsed.intent.action === "load_device" || parsed.intent.action === "create_rack";
     } else if (parsed.domain === "performance" || parsed.domain === "parameters") {
       nonTrackObject = true;
     }
@@ -153,5 +156,6 @@ export const supportedDomains: Domain[] = [
   "instrumentation",
   "time_point",
   "timbre",
-  "parameters"
+  "parameters",
+  "browser"
 ];

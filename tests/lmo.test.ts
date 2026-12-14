@@ -28,7 +28,25 @@ const state = (overrides: Record<string, unknown> = {}) => ({
   selected_device_id: "synth",
   selected_scene_id: null,
   selected_clip_id: null,
+  selected_browser_item_id: null,
   ...overrides,
+});
+
+test("tracks selected browser items without losing track routing context", () => {
+  const engine = new MantraEngine();
+  engine.syncLiveState(state({
+    entities: [
+      ...state().entities,
+      { id: "operator", type: "browser_item", name: "Operator", parent_id: "session", index: 0 },
+    ],
+    selected_browser_item_id: "operator",
+  }));
+
+  assert.equal(engine.lastMusicalObject?.reference.entityType, "browser_item");
+  assert.deepEqual(
+    engine.parseText("load selected browser item on bass").intents,
+    [{ domain: "browser", intent: { action: "load", target: { track_name: "Bass" } } }],
+  );
 });
 
 test("initializes LMO from the Live selection and retains authoritative nested identity across renames", () => {

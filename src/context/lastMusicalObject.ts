@@ -42,6 +42,7 @@ export type MusicalContextSnapshot = {
   selected_scene_id?: string | null;
   selected_clip_slot_id?: string | null;
   selected_clip_id?: string | null;
+  selected_browser_item_id?: string | null;
 };
 
 export type MusicalObjectParent = {
@@ -65,6 +66,7 @@ export type LastMusicalObjectValue = {
 };
 
 const selectionIds = (snapshot: MusicalContextSnapshot): Array<string | null | undefined> => [
+  snapshot.selected_browser_item_id,
   snapshot.selected_clip_id,
   snapshot.selected_clip_slot_id,
   snapshot.selected_device_id,

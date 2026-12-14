@@ -14,6 +14,302 @@ export const parseStructure = (
     context,
     targetForSelectedTrack(context, previousTarget)
   );
+  const position = (value: string): number => Math.max(0, Number(value) - 1);
+
+  const moveTrack = clause.raw.match(
+    /^move\s+(.+?)\s+(before|after|above|below)\s+(.+)$/i,
+  );
+  if (moveTrack) {
+    const target = resolve(moveTrack[1]);
+    const relativeTo = resolve(moveTrack[3]);
+    if (target && relativeTo) {
+      return {
+        domain: "structure",
+        intent: {
+          action: "move_track",
+          target,
+          destination: {
+            relative_to: relativeTo,
+            placement: /^(before|above)$/i.test(moveTrack[2]) ? "before" : "after",
+          },
+        },
+      };
+    }
+  }
+  const indexedTrack = clause.raw.match(/^move\s+(.+?)\s+to\s+(?:track\s+)?position\s+(\d+)$/i);
+  if (indexedTrack) {
+    const target = resolve(indexedTrack[1]);
+    if (target) {
+      return {
+        domain: "structure",
+        intent: {
+          action: "move_track",
+          target,
+          destination: { index: position(indexedTrack[2]) },
+        },
+      };
+    }
+  }
+  const group = clause.raw.match(
+    /^group\s+(.+?)\s+and\s+(.+?)(?:\s+(?:as|named)\s+(.+))?$/i,
+  );
+  if (group) {
+    const left = resolve(group[1]);
+    const right = resolve(group[2]);
+    if (left && right) {
+      return {
+        domain: "structure",
+        intent: {
+          action: "group_tracks",
+          targets: [left, right],
+          ...(group[3] ? { name: group[3].trim() } : {}),
+        },
+      };
+    }
+  }
+  const visibility = clause.raw.match(/^(show|hide)\s+(?:track\s+)?(.+)$/i);
+  if (visibility) {
+    const target = resolve(visibility[2]);
+    if (target) {
+      return {
+        domain: "structure",
+        intent: {
+          action: "set_track_visibility",
+          target,
+          visible: visibility[1].toLowerCase() === "show",
+        },
+      };
+    }
+  }
+  const monitoring = clause.raw.match(
+    /^set\s+(?:track\s+)?monitor(?:ing)?\s+(?:on\s+)?(.+?)\s+to\s+(auto|in|off)$/i,
+  );
+  if (monitoring) {
+    const target = resolve(monitoring[1]);
+    if (target) {
+      return {
+        domain: "structure",
+        intent: {
+          action: "set_track_monitoring",
+          target,
+          mode: monitoring[2].toLowerCase() as "auto" | "in" | "off",
+        },
+      };
+    }
+  }
+  const routing = clause.raw.match(
+    /^route\s+(.+?)\s+(input|output)\s+to\s+(.+?)(?:\s+channel\s+(.+))?$/i,
+  );
+  if (routing) {
+    const target = resolve(routing[1]);
+    if (target) {
+      return {
+        domain: "structure",
+        intent: {
+          action: "set_track_routing",
+          target,
+          direction: routing[2].toLowerCase() as "input" | "output",
+          routing: routing[3].trim(),
+          ...(routing[4] ? { channel: routing[4].trim() } : {}),
+        },
+      };
+    }
+  }
+  const createScene = clause.raw.match(
+    /^create\s+(?:a\s+)?scene(?:\s+(.+?))?(?:\s+at\s+(?:position\s+)?(\d+))?$/i,
+  );
+  if (createScene) {
+    return {
+      domain: "structure",
+      intent: {
+        action: "create_scene",
+        ...(createScene[1] ? { name: createScene[1].trim() } : {}),
+        ...(createScene[2] ? { index: position(createScene[2]) } : {}),
+      },
+    };
+  }
+  const moveScene = clause.raw.match(
+    /^move\s+scene\s+(.+?)\s+to\s+(?:position\s+)?(\d+)$/i,
+  );
+  if (moveScene) {
+    return {
+      domain: "structure",
+      intent: {
+        action: "move_scene",
+        target: { scene_name: moveScene[1].trim() },
+        index: position(moveScene[2]),
+      },
+    };
+  }
+  const createClip = clause.raw.match(
+    /^create\s+(?:(\d+(?:\.\d+)?)\s+(?:beat\s+)?)?(midi|audio)\s+clip(?:\s+(?:on|in)\s+(.+?))?\s+(?:in\s+)?scene\s+(\d+)$/i,
+  );
+  if (createClip) {
+    const target = createClip[3]
+      ? resolve(createClip[3])
+      : targetForSelectedTrack(context, previousTarget);
+    if (target) {
+      return {
+        domain: "structure",
+        intent: {
+          action: "create_clip",
+          kind: createClip[2].toLowerCase() as "midi" | "audio",
+          length_beats: Number(createClip[1] ?? 4),
+          location: {
+            view: "session",
+            target,
+            slot_index: position(createClip[4]),
+          },
+        },
+      };
+    }
+  }
+  const createArrangementClip = clause.raw.match(
+    /^create\s+(?:(\d+(?:\.\d+)?)\s+(?:beat\s+)?)?(midi|audio)\s+clip\s+(?:on|in)\s+(.+?)\s+(?:in|at)\s+arrangement(?:\s+at\s+beat\s+(\d+(?:\.\d+)?))?$/i,
+  );
+  if (createArrangementClip) {
+    const target = resolve(createArrangementClip[3]);
+    if (target) {
+      return {
+        domain: "structure",
+        intent: {
+          action: "create_clip",
+          kind: createArrangementClip[2].toLowerCase() as "midi" | "audio",
+          length_beats: Number(createArrangementClip[1] ?? 4),
+          location: {
+            view: "arrangement",
+            target,
+            start_beats: Number(createArrangementClip[4] ?? 0),
+          },
+        },
+      };
+    }
+  }
+  const arrangementClip = clause.raw.match(
+    /^move\s+clip\s+(.+?)\s+(?:on|in)\s+(.+?)\s+to\s+arrangement\s+(?:at\s+)?(?:beat\s+)?(\d+(?:\.\d+)?)$/i,
+  );
+  if (arrangementClip) {
+    const target = resolve(arrangementClip[2]);
+    if (target) {
+      return {
+        domain: "structure",
+        intent: {
+          action: "move_clip",
+          target: { ...target, clip_name: arrangementClip[1].trim() },
+          location: {
+            view: "arrangement",
+            target,
+            start_beats: Number(arrangementClip[3]),
+          },
+        },
+      };
+    }
+  }
+  const clipLoop = clause.raw.match(
+    /^(loop|unloop)\s+clip\s+(.+?)\s+(?:on|in)\s+(.+?)(?:\s+from\s+(\d+(?:\.\d+)?)\s+to\s+(\d+(?:\.\d+)?)\s+beats?)?$/i,
+  );
+  if (clipLoop) {
+    const target = resolve(clipLoop[3]);
+    if (target) {
+      return {
+        domain: "structure",
+        intent: {
+          action: "set_clip_properties",
+          target: { ...target, clip_name: clipLoop[2].trim() },
+          loop: clipLoop[1].toLowerCase() === "loop",
+          ...(clipLoop[4] && clipLoop[5] ? {
+            loop_start_beats: Number(clipLoop[4]),
+            loop_end_beats: Number(clipLoop[5]),
+          } : {}),
+        },
+      };
+    }
+  }
+  const duplicateDevice = clause.raw.match(
+    /^duplicate\s+device\s+(.+?)\s+(?:on|in)\s+(.+)$/i,
+  );
+  if (duplicateDevice) {
+    const target = resolve(duplicateDevice[2]);
+    if (target) {
+      return {
+        domain: "structure",
+        intent: {
+          action: "duplicate_device",
+          target,
+          device_name: findContextDevice(duplicateDevice[1].trim(), target, context) ?? duplicateDevice[1].trim(),
+        },
+      };
+    }
+  }
+  const moveDevice = clause.raw.match(
+    /^move\s+device\s+(.+?)\s+(?:on|in)\s+(.+?)\s+to\s+(?:position\s+)?(\d+)$/i,
+  );
+  if (moveDevice) {
+    const target = resolve(moveDevice[2]);
+    if (target) {
+      return {
+        domain: "structure",
+        intent: {
+          action: "move_device",
+          target,
+          device_name: findContextDevice(moveDevice[1].trim(), target, context) ?? moveDevice[1].trim(),
+          destination: { index: position(moveDevice[3]) },
+        },
+      };
+    }
+  }
+  const rack = clause.raw.match(
+    /^create\s+(audio|midi|instrument)\s+rack(?:\s+(?:on|in)\s+(.+))?$/i,
+  );
+  if (rack) {
+    const target = rack[2] ? resolve(rack[2]) : targetForSelectedTrack(context, previousTarget);
+    if (target) {
+      return {
+        domain: "structure",
+        intent: {
+          action: "create_rack",
+          target,
+          kind: rack[1].toLowerCase() as "audio" | "midi" | "instrument",
+        },
+      };
+    }
+  }
+  const chain = clause.raw.match(
+    /^(select|move|duplicate|delete|remove)\s+chain\s+(.+?)\s+(?:on|in)\s+(.+?)(?:\s+to\s+(?:position\s+)?(\d+))?$/i,
+  );
+  if (chain) {
+    const target = resolve(chain[3]);
+    if (!target) return null;
+    const verb = chain[1].toLowerCase();
+    const chainName = chain[2].trim();
+    if (verb === "move" && !chain[4]) return null;
+    const intent = verb === "select"
+      ? { action: "select_chain" as const, target, chain_name: chainName }
+      : verb === "move"
+        ? { action: "move_chain" as const, target, chain_name: chainName, index: position(chain[4]) }
+        : verb === "duplicate"
+          ? { action: "duplicate_chain" as const, target, chain_name: chainName }
+          : { action: "delete_chain" as const, target, chain_name: chainName };
+    return { domain: "structure", intent };
+  }
+  const macro = clause.raw.match(
+    /^set\s+macro\s+(.+?)\s+(?:on|in)\s+(.+?)\s+to\s+(0(?:\.\d+)?|1(?:\.0+)?)$/i,
+  );
+  if (macro) {
+    const target = resolve(macro[2]);
+    if (target) {
+      const raw = macro[1].trim();
+      return {
+        domain: "structure",
+        intent: {
+          action: "set_macro",
+          target,
+          macro: /^\d+$/.test(raw) ? Number(raw) : raw,
+          value: Number(macro[3]),
+        },
+      };
+    }
+  }
   const create = clause.raw.match(
     /^(?:create|add|new)\s+(?:(?:a|an)\s+)?(?:(audio|midi|return)\s+)?(?:(.+?)\s+)?track(?:\s+(?:for\s+)?(.+))?$/i
   );

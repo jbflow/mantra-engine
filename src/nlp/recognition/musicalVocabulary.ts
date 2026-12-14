@@ -36,6 +36,8 @@ export const musicalNouns = [
   'audio interface', 'audio input', 'audio output', 'track group', 'return track',
   'master track', 'instrument track', 'audio effect', 'plugin device', 'mixer', 'channel strip',
   'take', 'sample rate', 'buffer size', 'latency', 'routing', 'monitoring',
+  'browser', 'browser item', 'browser result', 'locator', 'cue point', 'arrangement view',
+  'session view', 'track visibility', 'track order',
   // Theory and timing
   'note', 'pitch', 'pitch class', 'octave', 'semitone', 'whole tone', 'interval',
   'key signature', 'time signature', 'scale', 'major scale', 'minor scale', 'pentatonic scale',
@@ -52,7 +54,7 @@ export const musicalNouns = [
 
 // Generic words such as "track" and "bass" are not sufficient to bias ordinary speech.
 export const musicalContextAnchor = /\b(?:midi|synth(?:esizer|esiser|s)?|oscillators?|waveforms?|wavetable|lfo|adsr|arpeggiators?|sequencers?|quantiz(?:e|ation)|quantis(?:e|ation)|semitones?|metronome|chords?|pentatonic|mixolydian|dorian|phrygian|lydian|aeolian|ionian|locrian|reverb|compressors?|sidechain|equalizers?|equalisers?|automation|plugins?|piano roll|hihats?|bpm)\b/i;
-export const productionContext = /\b(?:tracks?|clips?|notes?|guitars?|instruments?|synths?|synthesizers?|synthesisers?|oscillators?|oscillaters?|waves?|waveforms?|filters?|envelopes?|arpeggiators?|arpegiators?|sequencers?|seaquencers?|piano|midi|controllers?|compressors?|compression|signals?|inputs?|audio|mix|music|chords?|progressions?|scales?|beats?|bars?|rhythm|tempo|metronome|metro gnome|automation|effects?|devices?|racks?|plugins?|samples?|semitones?)\b/i;
+export const productionContext = /\b(?:tracks?|clips?|notes?|guitars?|instruments?|synths?|synthesizers?|synthesisers?|oscillators?|oscillaters?|waves?|waveforms?|filters?|envelopes?|arpeggiators?|arpegiators?|sequencers?|seaquencers?|piano|midi|controllers?|compressors?|compression|signals?|inputs?|audio|mix|music|chords?|progressions?|scales?|beats?|bars?|rhythm|tempo|metronome|metro gnome|automation|effects?|devices?|racks?|plugins?|samples?|semitones?|browser|locators?|cue points?)\b/i;
 
 export const musicalVerbs = [
   'create', 'load', 'add', 'remove', 'delete', 'adjust', 'change', 'move', 'duplicate',
@@ -62,6 +64,8 @@ export const musicalVerbs = [
   'stretch', 'shift', 'copy', 'paste', 'cut', 'merge', 'group', 'ungroup', 'route',
   'automate', 'pan', 'fade', 'normalize', 'normalise', 'reverse', 'render', 'bounce',
   'export', 'import', 'humanize', 'humanise', 'tune', 'detune', 'modulate', 'filter',
+  'browse', 'search', 'find', 'locate', 'show', 'hide', 'launch', 'trigger', 'go', 'jump',
+  'undo', 'redo',
 ] as const;
 
 // Each substitution includes its own musical context, rather than globally replacing homophones.

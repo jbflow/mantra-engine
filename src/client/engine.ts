@@ -86,7 +86,8 @@ const resolveTargetEntity = (intent: Intent, snapshot: MusicalContextSnapshot): 
       intent.intent.action === "select_scene" ||
       intent.intent.action === "rename_scene" ||
       intent.intent.action === "delete_scene" ||
-      intent.intent.action === "duplicate_scene")) {
+      intent.intent.action === "duplicate_scene" ||
+      intent.intent.action === "move_scene")) {
     const sceneName = normalize(intent.intent.target.scene_name ?? "");
     const matches = snapshot.entities.filter((entity) =>
       entity.type === "scene" && normalize(entity.name) === sceneName);
@@ -129,7 +130,9 @@ const resolveTargetEntity = (intent: Intent, snapshot: MusicalContextSnapshot): 
       intent.intent.action === "select_clip" ||
       intent.intent.action === "rename_clip" ||
       intent.intent.action === "delete_clip" ||
-      intent.intent.action === "duplicate_clip")) {
+      intent.intent.action === "duplicate_clip" ||
+      intent.intent.action === "move_clip" ||
+      intent.intent.action === "set_clip_properties")) {
     const track = findTrack(target, snapshot);
     const clipName = normalize(intent.intent.target.clip_name ?? "");
     const matches = snapshot.entities.filter((entity) => entity.type === "clip" &&
@@ -144,7 +147,8 @@ const resolveTargetEntity = (intent: Intent, snapshot: MusicalContextSnapshot): 
   if (!track) return undefined;
   if (intent.domain === "structure") {
     const action = intent.intent.action;
-    if (action === "select_device" || action === "rename_device" || action === "delete_device") {
+    if (action === "select_device" || action === "rename_device" || action === "delete_device" ||
+      action === "duplicate_device" || action === "move_device") {
       return findDevice(target, track, snapshot, intent.intent.device_name);
     }
   }
@@ -390,7 +394,7 @@ export class MantraEngine {
     const snapshot = this.snapshot;
     const body = intent.intent;
     const isCreatedObject = intent.domain === "structure" &&
-      ["create_track", "duplicate_track", "load_device"].includes(body.action);
+      ["create_track", "duplicate_track", "load_device", "create_rack", "create_clip", "create_scene"].includes(body.action);
 
     if (isCreatedObject) {
       const detailsName = details && typeof details === "object" && "track_name" in details &&
@@ -410,7 +414,8 @@ export class MantraEngine {
     if (!entity) return;
     const deletesEntity = intent.domain === "structure" &&
       (intent.intent.action === "remove_track" || intent.intent.action === "delete_device" ||
-        intent.intent.action === "delete_clip" || intent.intent.action === "delete_scene");
+        intent.intent.action === "delete_clip" || intent.intent.action === "delete_scene" ||
+        intent.intent.action === "delete_chain");
     if (deletesEntity) {
       const current = this.lmo.current;
       const removesContext = current && (current.reference.entityId === entity.id ||
@@ -452,6 +457,9 @@ export class MantraEngine {
       selected_clip_id: entity?.type === "clip" ? entity.id : snapshot.selected_clip_id,
       selected_clip_slot_id: entity?.type === "clip_slot" ? entity.id : snapshot.selected_clip_slot_id,
       selected_scene_id: entity?.type === "scene" ? entity.id : snapshot.selected_scene_id,
+      selected_browser_item_id: entity?.type === "browser_item"
+        ? entity.id
+        : snapshot.selected_browser_item_id,
     };
   }
 
@@ -465,18 +473,30 @@ export class MantraEngine {
     const newEntities = snapshot.entities.filter((entity) => !pending.existingIds.has(entity.id));
     if (pending.intent.domain !== "structure") return undefined;
     const body = pending.intent.intent;
-    if (body.action === "load_device") {
+    if (body.action === "load_device" || body.action === "create_rack") {
       const track = findTrack(body.target, snapshot);
       if (!track) return undefined;
       const candidates = newEntities.filter((entity) => entity.type === "device" &&
         belongsToTrack(entity, track.id, snapshot) &&
         (!pending.name || normalize(entity.name) === normalize(pending.name)) &&
-        normalize(entity.name) === normalize(body.device));
+        (body.action === "create_rack" || normalize(entity.name) === normalize(body.device)));
       return candidates.length === 1 ? candidates[0] : undefined;
     }
     if (body.action === "create_track" || body.action === "duplicate_track") {
       const candidates = newEntities.filter((entity) => entity.type === "track" &&
         (!pending.name || normalize(entity.name) === normalize(pending.name)));
+      return candidates.length === 1 ? candidates[0] : undefined;
+    }
+    if (body.action === "create_scene") {
+      const candidates = newEntities.filter((entity) => entity.type === "scene" &&
+        (!pending.name || normalize(entity.name) === normalize(pending.name)));
+      return candidates.length === 1 ? candidates[0] : undefined;
+    }
+    if (body.action === "create_clip") {
+      const track = findTrack(body.location.target, snapshot);
+      const candidates = newEntities.filter((entity) => entity.type === "clip" &&
+        (!pending.name || normalize(entity.name) === normalize(pending.name)) &&
+        trackForEntity(entity.id, snapshot)?.id === track?.id);
       return candidates.length === 1 ? candidates[0] : undefined;
     }
     return undefined;

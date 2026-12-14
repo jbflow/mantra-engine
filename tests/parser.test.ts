@@ -284,7 +284,7 @@ test("resolves live track names, ASR near-matches, selected context, and device 
 });
 
 test("asks for required information instead of treating incomplete commands as executable", () => {
-  for (const text of ["create track", "mute", "load reverb", "set tempo", "increase attack on bass"]) {
+  for (const text of ["create track", "mute", "load reverb", "set tempo", "increase attack on bass", "search browser for", "load selected browser item"]) {
     const result = parseTextToIntents(text);
     assert.deepEqual(result.intents, [], text);
     assert.ok(result.clarifications?.length, text);
@@ -332,6 +332,58 @@ test("uses requested quantization strength and rejects conflicting track relatio
   assert.ok(parseTextToIntents("add reverb to bass with drums").errors);
 });
 
+test("generates concrete MIDI notes and expands compound organization workflows", () => {
+  assert.deepEqual(
+    parseTextToIntents("add C major chord at beat 2 with 2 beat notes to piano").intents,
+    [{
+      domain: "music",
+      intent: {
+        action: "add_notes",
+        target: { role: "piano" },
+        notes: [
+          { pitch: "C4", start_beats: 2, duration_beats: 2 },
+          { pitch: "E4", start_beats: 2, duration_beats: 2 },
+          { pitch: "G4", start_beats: 2, duration_beats: 2 },
+        ],
+      },
+    }],
+  );
+  assert.deepEqual(
+    parseTextToIntents("add C minor pentatonic scale at beat 0 on piano").intents[0]?.intent,
+    {
+      action: "add_notes",
+      target: { role: "piano" },
+      notes: [
+        { pitch: "C4", start_beats: 0, duration_beats: 0.5 },
+        { pitch: "D#4", start_beats: 0.5, duration_beats: 0.5 },
+        { pitch: "F4", start_beats: 1, duration_beats: 0.5 },
+        { pitch: "G4", start_beats: 1.5, duration_beats: 0.5 },
+        { pitch: "A#4", start_beats: 2, duration_beats: 0.5 },
+        { pitch: "C5", start_beats: 2.5, duration_beats: 0.5 },
+      ],
+    },
+  );
+  assert.deepEqual(
+    parseTextToIntents("hide bass and route it output to master and play").intents,
+    [
+      {
+        domain: "structure",
+        intent: { action: "set_track_visibility", target: { role: "bass" }, visible: false },
+      },
+      {
+        domain: "structure",
+        intent: {
+          action: "set_track_routing",
+          target: { role: "bass" },
+          direction: "output",
+          routing: "master",
+        },
+      },
+      { domain: "transport", intent: { action: "play" } },
+    ],
+  );
+});
+
 test("interprets ordered clauses with shared, explicit, and fuzzy track targets", () => {
   const context = {
     tracks: [
@@ -354,6 +406,17 @@ test("interprets ordered clauses with shared, explicit, and fuzzy track targets"
   assert.deepEqual(parseTextToIntents("rename bass to low bass and arm it", context).intents, [
     { domain: "structure", intent: { action: "rename_track", target: { track_name: "Bass" }, name: "low bass" } },
     { domain: "structure", intent: { action: "arm_track", target: { track_name: "low bass" } } },
+  ]);
+  assert.deepEqual(parseTextToIntents("mute bass and move it below guitar", context).intents, [
+    { domain: "structure", intent: { action: "mute", target: { track_name: "Bass" } } },
+    {
+      domain: "structure",
+      intent: {
+        action: "move_track",
+        target: { track_name: "Bass" },
+        destination: { relative_to: { role: "guitar" }, placement: "after" },
+      },
+    },
   ]);
   const normalized = validateAndNormalize(result.intents, "test");
   assert.equal(normalized.issues, undefined);
@@ -389,7 +452,6 @@ test("rejects unsafe dependencies and invalid compound clauses atomically", () =
     "load reverb and reduce gain on bass by 5",
     "delete track 1 and mute track 2",
     "mute bass and increase volume to 5",
-    "mute bass and move it below guitar",
     "mute bass also",
   ]) {
     const result = parseTextToIntents(text, context);

@@ -8,6 +8,53 @@ export const parseTransport = (clause: Clause): Intent | null => {
   if (/^stop$/.test(clause.normalized)) {
     return { domain: "transport", intent: { action: "stop" } };
   }
+  if (/^undo$/.test(clause.normalized)) {
+    return { domain: "transport", intent: { action: "undo" } };
+  }
+  if (/^redo$/.test(clause.normalized)) {
+    return { domain: "transport", intent: { action: "redo" } };
+  }
+  const createLocator = clause.raw.match(
+    /^(?:add|create|set)\s+(?:a\s+)?locator\s+(.+?)\s+at\s+bar\s+(\d+)(?:\s+beat\s+(\d+))?$/i,
+  );
+  if (createLocator) {
+    return {
+      domain: "transport",
+      intent: {
+        action: "create_locator",
+        name: createLocator[1].trim(),
+        bars: Number(createLocator[2]),
+        ...(createLocator[3] ? { beats: Number(createLocator[3]) } : {}),
+      },
+    };
+  }
+  const locateCue = clause.raw.match(
+    /^(?:go\s+to|locate|jump\s+to)\s+(?:cue|locator)\s+(.+)$/i,
+  );
+  if (locateCue) {
+    return {
+      domain: "transport",
+      intent: { action: "locate_cue", target: { cue_name: locateCue[1].trim() } },
+    };
+  }
+  const renameLocator = clause.raw.match(/^rename\s+(?:cue|locator)\s+(.+?)\s+to\s+(.+)$/i);
+  if (renameLocator) {
+    return {
+      domain: "transport",
+      intent: {
+        action: "rename_locator",
+        target: { cue_name: renameLocator[1].trim() },
+        name: renameLocator[2].trim().replace(/^["']|["']$/g, ""),
+      },
+    };
+  }
+  const deleteLocator = clause.raw.match(/^(?:delete|remove)\s+(?:cue|locator)\s+(.+)$/i);
+  if (deleteLocator) {
+    return {
+      domain: "transport",
+      intent: { action: "delete_locator", target: { cue_name: deleteLocator[1].trim() } },
+    };
+  }
   if (/^toggle record$/.test(clause.normalized)) {
     return { domain: "transport", intent: { action: "toggle_record" } };
   }
