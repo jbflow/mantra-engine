@@ -516,3 +516,41 @@ test("prefers the selected device and rejects duplicate nested device identity",
   engine.syncLiveState(duplicate);
   assert.deepEqual(engine.parseText("increase cutoff").clarifications, ["Which device should I adjust?"]);
 });
+
+test("contextual parsing emits names and positions, never id selectors", () => {
+  const engine = new MantraEngine();
+  engine.syncLiveState(state());
+  const intents = ["increase cutoff", "mute it", "mute Lead", "select Bass"]
+    .flatMap((text) => engine.parseText(text).intents);
+
+  assert.equal(intents.length, 4);
+  assert.doesNotMatch(JSON.stringify(intents), /"(?:track|clip|scene)_id"/);
+});
+
+test("a rejected batch releases pending execution state without touching the LMO", () => {
+  const engine = new MantraEngine();
+  engine.syncLiveState(state());
+  const batch = engine.parseText("mute Lead and mute Bass").intents;
+
+  engine.beginExecution(batch);
+  assert.match(engine.parseText("mute it").clarifications?.[0] ?? "", /still running/);
+
+  engine.cancelPendingExecutions(batch);
+  assert.equal(engine.parseText("mute it").intents.length, 1);
+  assert.equal(engine.lastMusicalObject?.reference.entityId, "synth");
+});
+
+test("a runtime error leaves the LMO untouched and later results in the batch still apply", () => {
+  const engine = new MantraEngine();
+  engine.syncLiveState(state());
+  const [first, second] = engine.parseText("mute Bass and mute Lead").intents;
+  const revision = engine.beginExecution([first, second]);
+
+  engine.recordExecution(first, "error", { message: "target track not found" }, revision);
+  assert.equal(engine.lastMusicalObject?.reference.entityId, "synth");
+  assert.match(engine.parseText("mute it").clarifications?.[0] ?? "", /still running/);
+
+  engine.recordExecution(second, "ok", undefined, revision);
+  assert.equal(engine.lastMusicalObject?.reference.entityId, "lead");
+  assert.equal(engine.parseText("mute it").intents.length, 1);
+});

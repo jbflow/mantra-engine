@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { EnvelopeSchema } from "musical-intent-protocol";
 import { parseTextToIntents } from "../src/nlp/parser/intentParser.js";
+import { validateAndNormalize } from "../src/validation/validator.js";
 
 const cases: Array<{ domain: string; action: string; text: string }> = [
   { domain: "transport", action: "play", text: "play" },
@@ -114,3 +116,29 @@ for (const { domain, action, text } of cases) {
     assert.equal(result.intents[0].intent.action, action);
   });
 }
+
+const selectorKeys = (value: unknown): string[] =>
+  !value || typeof value !== "object" ? [] : Object.entries(value).flatMap(([key, entry]) =>
+    [...(/^(?:track|clip|scene)_id$/.test(key) ? [key] : []), ...selectorKeys(entry)]);
+
+test("every parsed intent becomes a MIP 0.3 envelope that validates, with unique ids and the given source", () => {
+  const intents = cases.flatMap(({ text }) => parseTextToIntents(text).intents);
+  const { envelopes, issues } = validateAndNormalize(intents, "speech");
+
+  assert.equal(issues, undefined);
+  assert.equal(envelopes.length, cases.length);
+  assert.equal(new Set(envelopes.map((envelope) => envelope.id)).size, envelopes.length);
+  for (const [index, envelope] of envelopes.entries()) {
+    assert.ok(EnvelopeSchema.safeParse(envelope).success, cases[index].text);
+    assert.equal(envelope.version, "0.3");
+    assert.equal(envelope.source, "speech");
+    assert.equal(typeof envelope.timestamp, "number");
+    assert.deepEqual({ domain: envelope.domain, intent: envelope.intent }, intents[index]);
+  }
+});
+
+test("parsing never emits track_id, clip_id or scene_id selectors", () => {
+  for (const { text } of cases) {
+    assert.deepEqual(selectorKeys(parseTextToIntents(text).intents), [], text);
+  }
+});

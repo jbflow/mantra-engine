@@ -52,6 +52,8 @@ other languages are passed through unchanged.
 - The engine pins `musical-intent-protocol` to a MIP v0.3 commit on GitHub.
 - The Engine is a library, not a standalone server; it does not own network transport.
 - Normalized envelopes use version `0.3`; consumers of envelopes must support MIP v0.3.
+- `parseText` returns bare MIP intents. Before sending, wrap them with `validateAndNormalize(intents, source)` (`source` is required, e.g. `"ui"` or `"speech"`). It is all or nothing: if any item is invalid it returns no envelopes and a non-empty `issues`, and the host must not send anything. The Remote Script accepts only MIP 0.3 envelopes, not bare intents.
+- A valid MIP intent is not necessarily supported by the interpreter. The Engine can produce intents (for example `harmony`, `rhythm`, `analysis`, `timbre`, the series domains or `music.set_key_signature`) that the Remote Script does not implement. It rejects the whole batch with one `BAD_REQUEST` error frame carrying `problems: [{ index, id?, message }]`, and nothing runs; the Engine keeps no list of supported actions. Report the rejection with `cancelPendingExecutions`. A runtime failure inside an accepted batch arrives as a per-envelope `result` with `status: "error"`; pass it to `recordExecution`, which leaves the LMO untouched.
 - A parsing error rejects the entire utterance; the host application should not send partial intents.
 - MIP v0.3 has no track/device move or positional relationship action, and requires an amount for parameter changes. Such requests need clarification or a protocol extension rather than a guessed intent. Track creation may omit the role for Audio, MIDI, and Return tracks. A newly created or duplicated track cannot be referenced by pronoun until its identity is known.
 

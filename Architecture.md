@@ -65,17 +65,24 @@ parseTextToIntents(text: string): ParseResult
   ├─ errors: ParseError[]
   └─ analysis: AnalysisResult
 
-// Validate and normalize → Envelope[]
-validateAndNormalize(intents: Intent | Intent[]): Result
-  ├─ valid: Envelope[]
-  └─ invalid: ValidationIssue[]
+// Validate and normalize → MIP 0.3 envelopes (all or nothing)
+validateAndNormalize(
+  payload: Intent | Intent[] | Envelope | Envelope[],
+  source: Source            // required: "ui" | "speech" | "api" | "midi" | "osc" | "test"
+): { envelopes: Envelope[]; issues?: unknown[] }
+  ├─ envelopes: Envelope[]  // input order; [] whenever issues is present
+  └─ issues?: unknown[]     // present only when at least one item is invalid
 
 // Get list of supported domains
 supportedDomains(): string[]
-
-// Validate a single intent
-validateAndNormalize(intent: Intent): Envelope | ValidationError
 ```
+
+`validateAndNormalize` is the single path from intents to the envelopes the host sends. Items that already
+are valid envelopes are kept untouched; bare intents are wrapped with `makeEnvelope` (`version` `"0.3"`,
+a unique `id`, a `timestamp` and the given `source`). The batch is validated as a whole: if any item is
+invalid, no envelope is returned and `issues` explains why, so a partial batch is never sent. A host must
+treat a non-empty `issues` as a failure. `ParseResult.intents` stays bare `Intent[]`; envelopes exist only
+at the boundary.
 
 ### Parsing Facade
 
@@ -118,10 +125,11 @@ console.log(result.intents);
 //   { domain: "transport", intent: { action: "set_tempo", tempo: 120 } }
 // ]
 
-// 2. Validate intents
-const { valid } = validateAndNormalize(result.intents);
+// 2. Wrap the intents in MIP envelopes; any invalid item means nothing is sent
+const { envelopes, issues } = validateAndNormalize(result.intents, "ui");
+if (issues) throw new Error("Invalid intents");
 
-// 3. The host application sends validated intents through its transport.
+// 3. The host application sends the envelopes through its transport.
 ```
 
 ## Message Protocol
@@ -161,14 +169,36 @@ the main thread. Real-Live API behavior, browser refresh notifications and perfo
 yet been validated. Parameter and volume values that are not finite are represented as strings
 such as `"-inf"`.
 
-**Client → Server**:
+**Client → Server**: `payload` is one MIP 0.3 envelope or an array of them (built with
+`validateAndNormalize`). Bare intents are not accepted.
 ```json
 {
   "type": "intent",
-  "payload": {"domain": "transport", "intent": {"action": "play"}},
-  "source": "ui"
+  "payload": [{
+    "version": "0.3", "id": "…", "timestamp": 1739579325000, "source": "ui",
+    "domain": "transport", "intent": {"action": "play"}
+  }]
 }
 ```
+
+The Remote Script checks the whole batch before it runs anything. An envelope whose `version` is not
+`"0.3"`, a malformed or duplicate `id`, or a domain/action the interpreter has no handler for (for example
+`harmony.set_key`, `timbre.adjust` or `analysis.list`: valid MIP, but not supported by this interpreter) is
+rejected explicitly. The Engine keeps no list of what the interpreter supports and still produces such
+intents; the interpreter's rejection is the signal. A rejected batch is answered with one error frame and
+nothing is executed or acknowledged:
+```json
+{
+  "type": "error",
+  "code": "BAD_REQUEST",
+  "message": "1 problem(s); nothing was executed",
+  "problems": [{"index": 1, "id": "…", "message": "unsupported action: harmony.set_key"}]
+}
+```
+An accepted batch gets an `ack` and then one `result` per envelope, in order; a failure inside one
+envelope (target not found, bad value) is a `result` with `status: "error"` and `details.message`, and does
+not stop the later ones. Hosts report a rejected batch with `cancelPendingExecutions` and each result with
+`recordExecution`; only `"ok"` results update the LMO.
 
 **Server → Client** (the state entity list below is abbreviated):
 ```json
@@ -186,7 +216,8 @@ such as `"-inf"`.
 {
   "type": "error",
   "code": "BAD_REQUEST",
-  "message": "..."
+  "message": "...",
+  "problems": [{"index": 0, "message": "..."}]
 }
 {
   "type": "state",
