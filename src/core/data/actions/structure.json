@@ -46,26 +46,32 @@
       "implicit_target": true
     },
     {
-      "action": "arm",
+      "action": "arm_track",
       "templates": ["arm {track}"],
       "slots": { "track": { "type": "track" } },
       "target": "track"
     },
     {
-      "action": "arm",
+      "action": "arm_track",
       "templates": ["arm", "arm it", "arm the track", "arm this track"],
       "implicit_target": true
     },
     {
-      "action": "disarm",
+      "action": "disarm_track",
       "templates": ["disarm {track}"],
       "slots": { "track": { "type": "track" } },
       "target": "track"
     },
     {
-      "action": "disarm",
+      "action": "disarm_track",
       "templates": ["disarm", "disarm it", "disarm the track", "disarm this track"],
       "implicit_target": true
+    },
+    {
+      "action": "select_track",
+      "templates": ["select {track}"],
+      "slots": { "track": { "type": "track" } },
+      "target": "track"
     },
     {
       "action": "create_track",

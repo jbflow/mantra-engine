@@ -34,7 +34,7 @@ test("core arm is used for an explicit track", () => {
   const engine = new MantraEngine();
   engine.syncLiveState(state("bass"));
   assert.deepEqual(engine.parseText("arm lead").intents, [
-    { domain: "structure", intent: { action: "arm", target: { track_name: "Lead" } } },
+    { domain: "structure", intent: { action: "arm_track", target: { track_name: "Lead" } } },
   ]);
 });
 
