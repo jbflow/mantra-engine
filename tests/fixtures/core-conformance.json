@@ -184,6 +184,26 @@
       "expect": { "outcome": "intent", "intent": { "domain": "structure", "intent": { "action": "load_device", "target": { "track_name": "Keys" }, "device": "Reverb", "kind": "effect" } } }
     },
     {
+      "id": "structure.load_role_name_is_instrument",
+      "utterance": "load Drums on Keys",
+      "expect": { "outcome": "intent", "intent": { "domain": "structure", "intent": { "action": "load_device", "target": { "track_name": "Keys" }, "device": "Drums", "kind": "instrument" } } }
+    },
+    {
+      "id": "structure.load_plugin_name_is_effect",
+      "utterance": "load Reverb on Keys",
+      "expect": { "outcome": "intent", "intent": { "domain": "structure", "intent": { "action": "load_device", "target": { "track_name": "Keys" }, "device": "Reverb", "kind": "effect" } } }
+    },
+    {
+      "id": "structure.mute_track_number",
+      "utterance": "mute track 1",
+      "expect": { "outcome": "intent", "intent": { "domain": "structure", "intent": { "action": "mute", "target": { "track_name": "1" } } } }
+    },
+    {
+      "id": "structure.solo_the_track_name",
+      "utterance": "solo the Bass",
+      "expect": { "outcome": "intent", "intent": { "domain": "structure", "intent": { "action": "solo", "target": { "track_name": "Bass" } } } }
+    },
+    {
       "id": "performance.trigger_scene_short",
       "utterance": "trigger scene Chorus",
       "expect": { "outcome": "intent", "intent": { "domain": "performance", "intent": { "action": "trigger_scene", "scene_name": "Chorus" } } }

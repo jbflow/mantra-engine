@@ -29,11 +29,82 @@ export const textSlot: SlotParser = (raw) => {
   return value.length > 0 ? value : undefined;
 };
 
-/** Matches an existing track by name, ignoring case. Returns the canonical name. */
+const normalizeName = (value: string): string =>
+  value.toLowerCase().replace(/[_-]/g, " ").replace(/[^a-z0-9\s]/g, "").trim().replace(/\s+/g, " ");
+
+const editDistance = (left: string, right: string): number => {
+  let previous = Array.from({ length: right.length + 1 }, (_value, index) => index);
+  for (let i = 1; i <= left.length; i++) {
+    const current = [i];
+    for (let j = 1; j <= right.length; j++) {
+      current[j] = Math.min(
+        current[j - 1] + 1,
+        previous[j] + 1,
+        previous[j - 1] + (left[i - 1] === right[j - 1] ? 0 : 1)
+      );
+    }
+    previous = current;
+  }
+  return previous[right.length];
+};
+
+/**
+ * Resolves a spoken name to a track in the session, using the same rules as
+ * the legacy parser: exact, then partial, then a close edit-distance match.
+ * An ambiguous result is reported so the caller can ask rather than guess.
+ */
+const matchTrackName = (
+  name: string,
+  tracks: readonly { name: string }[]
+): { name?: string; ambiguous: boolean } => {
+  const query = normalizeName(name);
+  if (!query) return { ambiguous: false };
+  const exact = tracks.filter((track) => normalizeName(track.name) === query);
+  if (exact.length === 1) return { name: exact[0].name, ambiguous: false };
+  if (exact.length > 1) return { ambiguous: true };
+  const partial = tracks.filter((track) => normalizeName(track.name).includes(query));
+  if (partial.length === 1) return { name: partial[0].name, ambiguous: false };
+  if (partial.length > 1) return { ambiguous: true };
+  if (query.length < 4) return { ambiguous: false };
+
+  const ranked = tracks
+    .map((track) => {
+      const candidate = normalizeName(track.name);
+      return {
+        name: track.name,
+        distance: editDistance(query, candidate) / Math.max(query.length, candidate.length, 1)
+      };
+    })
+    .sort((left, right) => left.distance - right.distance);
+  if (ranked[0] && ranked[0].distance <= 0.25) {
+    if ((ranked[1]?.distance ?? 1) - ranked[0].distance >= 0.08) {
+      return { name: ranked[0].name, ambiguous: false };
+    }
+    return { ambiguous: true };
+  }
+  return { ambiguous: false };
+};
+
+/**
+ * Accepts any track reference: an existing name (canonical casing is kept
+ * when the track exists), a 1-based position such as "track 1" or "1", or
+ * anything else as a name. The Remote Script decides whether the track
+ * exists and reports unknown names as errors rather than acting on the
+ * selected track. Text with " on " or " from " is another object's phrase
+ * ("clip X on Bass", "Operator from Keys"), so it is not a track.
+ */
 export const trackSlot: SlotParser = (raw, _definition, context) => {
-  const wanted = raw.trim().toLowerCase();
-  const track = context.tracks.find((t) => t.name.toLowerCase() === wanted);
-  return track ? { track_name: track.name } : undefined;
+  const cleaned = raw.trim().replace(/^the\s+/i, "");
+  if (cleaned.length === 0) return undefined;
+  if (/\s(on|from)\s/i.test(cleaned)) return undefined;
+  if (/^(scene|clip|device|parameter)\s/i.test(cleaned)) return undefined;
+  if (/^(it|this|that|track|this track|selected track)$/i.test(cleaned)) return undefined;
+  const position = /^(?:track\s+)?(\d+)$/i.exec(cleaned);
+  if (position) return { track_name: position[1] };
+  const name = cleaned.replace(/^track\s+/i, "");
+  const match = matchTrackName(name, context.tracks);
+  if (match.ambiguous) return undefined;
+  return { track_name: match.name ?? name };
 };
 
 /** Matches an existing scene by name, ignoring case. Returns the canonical name. */

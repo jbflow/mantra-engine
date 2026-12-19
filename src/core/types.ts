@@ -30,6 +30,8 @@ export interface ActionDefinition {
   slots?: Record<string, SlotDefinition>;
   /** Fixed fields copied into the intent, for example { "control": "volume" }. */
   fixed?: Record<string, unknown>;
+  /** Fields computed from a slot's text by a named rule, for example kind from a device name. */
+  derive?: Record<string, { from: string; rule: string }>;
   /**
    * Name of the slot whose value becomes the intent's `target`. A list of
    * slot names builds one target object, for example ParametersTarget.

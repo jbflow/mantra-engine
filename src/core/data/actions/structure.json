@@ -224,6 +224,16 @@
       },
       "target": "track",
       "fixed": { "kind": "effect" }
+    },
+    {
+      "action": "load_device",
+      "templates": ["load {device} on {track}"],
+      "slots": {
+        "device": { "type": "text" },
+        "track": { "type": "track" }
+      },
+      "target": "track",
+      "derive": { "kind": { "from": "device", "rule": "role_kind" } }
     }
   ]
 }

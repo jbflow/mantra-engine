@@ -1,3 +1,4 @@
+import { DERIVE_RULES } from "../derive/rules.js";
 import type { SlotParser } from "../slots/parsers.js";
 import { SLOT_PARSERS } from "../slots/parsers.js";
 import type { CompiledTemplate } from "../registry/loadRegistry.js";
@@ -65,6 +66,10 @@ function matchTemplate(
     action: compiled.action,
     ...(definition.fixed ?? {}),
   };
+
+  for (const [field, { from, rule }] of Object.entries(definition.derive ?? {})) {
+    intent[field] = DERIVE_RULES[rule](String(values[from]));
+  }
 
   if (definition.implicit_target) {
     if (!context.selected_track) return undefined;

@@ -88,7 +88,7 @@ describe("createCore().match", () => {
     });
   });
 
-  it("does not match a track that is not in the context", () => {
+  it("passes a track name that is not in the context through for the Remote Script to check", () => {
     const core = createCore({
       files: [
         {
@@ -104,8 +104,44 @@ describe("createCore().match", () => {
         },
       ],
     });
-    assert.deepEqual(core.match("delete the synth track", context), { outcome: "unrecognised" });
+    assert.deepEqual(core.match("delete the synth track", context), {
+      outcome: "intent",
+      intent: { domain: "structure", intent: { action: "remove_track", target: { track_name: "synth" } } },
+    });
   });
+
+  it("resolves a close spelling of an existing track to its name", () => {
+    const core = createCore({
+      files: [
+        {
+          domain: "structure",
+          actions: [
+            { action: "mute", templates: ["mute {track}"], slots: { track: { type: "track" } }, target: "track" },
+          ],
+        },
+      ],
+    });
+    assert.deepEqual(core.match("mute 808 Drumz", { ...context, tracks: [{ name: "808 Drums" }] }), {
+      outcome: "intent",
+      intent: { domain: "structure", intent: { action: "mute", target: { track_name: "808 Drums" } } },
+    });
+  });
+
+  it("does not take a pronoun or another object's phrase as a track", () => {
+    const core = createCore({
+      files: [
+        {
+          domain: "structure",
+          actions: [
+            { action: "mute", templates: ["mute {track}"], slots: { track: { type: "track" } }, target: "track" },
+          ],
+        },
+      ],
+    });
+    assert.deepEqual(core.match("mute it", context), { outcome: "unrecognised" });
+    assert.deepEqual(core.match("mute clip Loop on Bass", context), { outcome: "unrecognised" });
+  });
+
 
   it("asks for clarification when two different actions match", () => {
     const core = createCore({

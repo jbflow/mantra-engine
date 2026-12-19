@@ -1,3 +1,4 @@
+import { DERIVE_RULES } from "../derive/rules.js";
 import { SLOT_PARSERS, type SlotParser } from "../slots/parsers.js";
 import type { ActionDefinition, DomainFile } from "../types.js";
 
@@ -54,6 +55,14 @@ export function loadRegistry(
       for (const name of targets) {
         if (!slots[name]) {
           throw new RegistryError(`${where}: target "${name}" is not a declared slot`);
+        }
+      }
+      for (const [field, { from, rule }] of Object.entries(definition.derive ?? {})) {
+        if (!slots[from]) {
+          throw new RegistryError(`${where}: derived field "${field}" reads undeclared slot "${from}"`);
+        }
+        if (!DERIVE_RULES[rule]) {
+          throw new RegistryError(`${where}: derived field "${field}" uses unknown rule "${rule}"`);
         }
       }
       if (definition.implicit_target && targets.length > 0) {
