@@ -1,0 +1,25 @@
+{
+  "domain": "mixer",
+  "actions": [
+    {
+      "action": "set",
+      "templates": ["set {track} volume to {display_value}"],
+      "slots": {
+        "track": { "type": "track" },
+        "display_value": { "type": "number" }
+      },
+      "target": "track",
+      "fixed": { "control": "volume" }
+    },
+    {
+      "action": "increase",
+      "templates": ["increase {track} volume by {amount}"],
+      "slots": {
+        "track": { "type": "track" },
+        "amount": { "type": "number", "min": 0 }
+      },
+      "target": "track",
+      "fixed": { "control": "volume" }
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "domain": "structure",
+  "actions": [
+    {
+      "action": "rename_track",
+      "templates": ["rename track {track} to {name}"],
+      "slots": {
+        "track": { "type": "track" },
+        "name": { "type": "text" }
+      },
+      "target": "track"
+    },
+    {
+      "action": "duplicate_track",
+      "templates": ["duplicate track {track} as {name}"],
+      "slots": {
+        "track": { "type": "track" },
+        "name": { "type": "text" }
+      },
+      "target": "track"
+    },
+    {
+      "action": "remove_track",
+      "templates": ["delete the {track} track", "remove track {track}"],
+      "slots": {
+        "track": { "type": "track" }
+      },
+      "target": "track"
+    }
+  ]
+}

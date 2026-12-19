@@ -1,0 +1,12 @@
+{
+  "domain": "performance",
+  "actions": [
+    {
+      "action": "trigger_scene",
+      "templates": ["play the {scene_name} scene"],
+      "slots": {
+        "scene_name": { "type": "scene" }
+      }
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "domain": "transport",
+  "actions": [
+    {
+      "action": "play",
+      "templates": ["play"]
+    },
+    {
+      "action": "stop",
+      "templates": ["stop"]
+    },
+    {
+      "action": "set_tempo",
+      "templates": ["set tempo to {bpm}", "tempo {bpm}"],
+      "slots": {
+        "bpm": { "type": "number", "min": 20, "max": 999 }
+      }
+    }
+  ]
+}
