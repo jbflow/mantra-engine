@@ -1,0 +1,101 @@
+{
+  "$comment": "DRAFT for Phase A review. Hand-written from the MIP examples and the engine's parser tests. Not yet reviewed. Expected outcomes: intent | clarify | unrecognised | unsure. Context is the host snapshot.",
+  "context": {
+    "tempo": 120,
+    "tracks": [
+      { "name": "Drums", "type": "midi", "devices": [] },
+      { "name": "Bass", "type": "midi", "devices": ["Operator"] },
+      { "name": "Keys", "type": "midi", "devices": ["EQ Eight", "Operator"] },
+      { "name": "Lead Vocal", "type": "audio", "devices": [] }
+    ],
+    "scenes": ["Intro", "Chorus"],
+    "selected_track": "Keys"
+  },
+  "cases": [
+    {
+      "id": "transport.play",
+      "utterance": "play",
+      "expect": { "outcome": "intent", "intent": { "domain": "transport", "intent": { "action": "play" } } }
+    },
+    {
+      "id": "transport.set_tempo",
+      "utterance": "set tempo to 128",
+      "expect": { "outcome": "intent", "intent": { "domain": "transport", "intent": { "action": "set_tempo", "bpm": 128 } } }
+    },
+    {
+      "id": "structure.create_track",
+      "utterance": "create a midi bass track",
+      "expect": { "outcome": "intent", "intent": { "domain": "structure", "intent": { "action": "create_track", "type": "midi", "role": "bass" } } }
+    },
+    {
+      "id": "structure.rename_track",
+      "utterance": "rename track bass to low bass",
+      "expect": { "outcome": "intent", "intent": { "domain": "structure", "intent": { "action": "rename_track", "target": { "track_name": "Bass" }, "name": "low bass" } } }
+    },
+    {
+      "id": "structure.duplicate_track",
+      "utterance": "duplicate track bass as bass copy",
+      "expect": { "outcome": "intent", "intent": { "domain": "structure", "intent": { "action": "duplicate_track", "target": { "track_name": "Bass" }, "name": "bass copy" } } }
+    },
+    {
+      "id": "structure.remove_track",
+      "utterance": "delete the bass track",
+      "expect": { "outcome": "intent", "intent": { "domain": "structure", "intent": { "action": "remove_track", "target": { "track_name": "Bass" } } } }
+    },
+    {
+      "id": "structure.select_device",
+      "utterance": "select operator on keys",
+      "expect": { "outcome": "intent", "intent": { "domain": "structure", "intent": { "action": "select_device", "target": { "track_name": "Keys" }, "device_name": "Operator" } } }
+    },
+    {
+      "id": "structure.rename_device",
+      "utterance": "rename operator on keys to pad synth",
+      "expect": { "outcome": "intent", "intent": { "domain": "structure", "intent": { "action": "rename_device", "target": { "track_name": "Keys" }, "device_name": "Operator", "name": "pad synth" } } }
+    },
+    {
+      "id": "structure.delete_device",
+      "utterance": "delete operator from keys",
+      "expect": { "outcome": "intent", "intent": { "domain": "structure", "intent": { "action": "delete_device", "target": { "track_name": "Keys" }, "device_name": "Operator" } } }
+    },
+    {
+      "id": "performance.trigger_scene",
+      "utterance": "play the chorus scene",
+      "expect": { "outcome": "intent", "intent": { "domain": "performance", "intent": { "action": "trigger_scene", "scene_name": "Chorus" } } }
+    },
+    {
+      "id": "performance.trigger_clip",
+      "utterance": "trigger the fill clip on drums",
+      "expect": { "outcome": "intent", "intent": { "domain": "performance", "intent": { "action": "trigger_clip", "target": { "track_name": "Drums" }, "clip_name": "Fill" } } }
+    },
+    {
+      "id": "mixer.set_volume",
+      "utterance": "set lead vocal volume to minus 6",
+      "expect": { "outcome": "intent", "intent": { "domain": "mixer", "intent": { "action": "set", "target": { "track_name": "Lead Vocal" }, "control": "volume", "display_value": -6 } } }
+    },
+    {
+      "id": "mixer.increase_volume",
+      "utterance": "increase lead vocal volume by 2",
+      "expect": { "outcome": "intent", "intent": { "domain": "mixer", "intent": { "action": "increase", "target": { "track_name": "Lead Vocal" }, "control": "volume", "amount": 2 } } }
+    },
+    {
+      "id": "mixer.decrease_pan",
+      "utterance": "pan lead vocal left by 10",
+      "expect": { "outcome": "intent", "intent": { "domain": "mixer", "intent": { "action": "decrease", "target": { "track_name": "Lead Vocal" }, "control": "pan", "amount": 10 } } }
+    },
+    {
+      "id": "parameters.decrease_frequency",
+      "utterance": "decrease the frequency on keys eq eight by 200 hertz",
+      "expect": { "outcome": "intent", "intent": { "domain": "parameters", "intent": { "action": "decrease", "target": { "track_name": "Keys", "device_name": "EQ Eight", "parameter_name": "Frequency" }, "amount": 200, "unit": "hz" } } }
+    },
+    {
+      "id": "clarify.ambiguous_track",
+      "utterance": "mute the track",
+      "expect": { "outcome": "clarify" }
+    },
+    {
+      "id": "unrecognised.gibberish",
+      "utterance": "purple elephant sandwich",
+      "expect": { "outcome": "unrecognised" }
+    }
+  ]
+}
