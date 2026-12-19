@@ -2,6 +2,42 @@
   "domain": "structure",
   "actions": [
     {
+      "action": "create_track",
+      "templates": ["create a {type} {role} track", "create a {type} track"],
+      "slots": {
+        "type": { "type": "choice", "options": ["audio", "midi", "return"] },
+        "role": { "type": "text" }
+      }
+    },
+    {
+      "action": "select_device",
+      "templates": ["select {device_name} on {track}"],
+      "slots": {
+        "device_name": { "type": "device" },
+        "track": { "type": "track" }
+      },
+      "target": "track"
+    },
+    {
+      "action": "rename_device",
+      "templates": ["rename {device_name} on {track} to {name}"],
+      "slots": {
+        "device_name": { "type": "device" },
+        "track": { "type": "track" },
+        "name": { "type": "text" }
+      },
+      "target": "track"
+    },
+    {
+      "action": "delete_device",
+      "templates": ["delete {device_name} from {track}"],
+      "slots": {
+        "device_name": { "type": "device" },
+        "track": { "type": "track" }
+      },
+      "target": "track"
+    },
+    {
       "action": "rename_track",
       "templates": ["rename track {track} to {name}"],
       "slots": {

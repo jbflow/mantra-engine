@@ -12,6 +12,16 @@
       "fixed": { "control": "volume" }
     },
     {
+      "action": "decrease",
+      "templates": ["pan {track} left by {amount}"],
+      "slots": {
+        "track": { "type": "track" },
+        "amount": { "type": "number", "min": 0 }
+      },
+      "target": "track",
+      "fixed": { "control": "pan" }
+    },
+    {
       "action": "increase",
       "templates": ["increase {track} volume by {amount}"],
       "slots": {

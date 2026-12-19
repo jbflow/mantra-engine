@@ -125,4 +125,45 @@ describe("createCore().match", () => {
       candidates: ["a.first", "b.second"],
     });
   });
+
+  it("rejects a choice value that is not one of its options", () => {
+    const core = createCore({
+      files: [
+        {
+          domain: "structure",
+          actions: [
+            {
+              action: "create_track",
+              templates: ["create a {type} track"],
+              slots: { type: { type: "choice", options: ["audio", "midi"] } },
+            },
+          ],
+        },
+      ],
+    });
+    assert.deepEqual(core.match("create a banjo track", context), { outcome: "unrecognised" });
+    assert.deepEqual(core.match("create a MIDI track", context), {
+      outcome: "intent",
+      intent: { domain: "structure", intent: { action: "create_track", type: "midi" } },
+    });
+  });
+
+  it("rejects a device that is not in the session", () => {
+    const core = createCore({
+      files: [
+        {
+          domain: "structure",
+          actions: [
+            {
+              action: "select_device",
+              templates: ["select {device} on {track}"],
+              slots: { device: { type: "device" }, track: { type: "track" } },
+              target: "track",
+            },
+          ],
+        },
+      ],
+    });
+    assert.deepEqual(core.match("select operator on bass", context), { outcome: "unrecognised" });
+  });
 });

@@ -23,12 +23,7 @@ const core = createCore(loadBundledData());
 
 // Cases the bundled templates do not cover yet. They stay listed so the gap is visible.
 const NOT_YET_COVERED = new Set([
-  "structure.create_track",
-  "structure.select_device",
-  "structure.rename_device",
-  "structure.delete_device",
   "performance.trigger_clip",
-  "mixer.decrease_pan",
   "parameters.decrease_frequency",
   "clarify.ambiguous_track",
 ]);

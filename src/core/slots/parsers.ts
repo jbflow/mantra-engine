@@ -43,9 +43,31 @@ export const sceneSlot: SlotParser = (raw, _definition, context) => {
   return scene ? scene : undefined;
 };
 
+/** Matches one of a fixed list of options, ignoring case. Returns the canonical option. */
+export const choiceSlot: SlotParser = (raw, definition) => {
+  const wanted = raw.trim().toLowerCase();
+  const options = (definition.options as string[] | undefined) ?? [];
+  return options.find((option) => option.toLowerCase() === wanted);
+};
+
+/**
+ * Matches a device by name on any track in the session, ignoring case.
+ * Returns the canonical name. It does not check which track holds the device.
+ */
+export const deviceSlot: SlotParser = (raw, _definition, context) => {
+  const wanted = raw.trim().toLowerCase();
+  for (const track of context.tracks) {
+    const device = (track.devices ?? []).find((d) => d.toLowerCase() === wanted);
+    if (device) return device;
+  }
+  return undefined;
+};
+
 export const SLOT_PARSERS: Record<string, SlotParser> = {
   number: numberSlot,
   text: textSlot,
   track: trackSlot,
   scene: sceneSlot,
+  choice: choiceSlot,
+  device: deviceSlot,
 };

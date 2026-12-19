@@ -7,7 +7,7 @@
  */
 
 export interface MatchContext {
-  tracks: { name: string }[];
+  tracks: { name: string; devices?: string[] }[];
   scenes?: string[];
 }
 
