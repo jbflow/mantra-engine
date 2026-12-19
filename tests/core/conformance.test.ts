@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { createCore } from "../../src/core/index.js";
-import { loadBundledData } from "../../src/core/node/loadBundledData.js";
+import { bundledCoreData } from "../../src/core/data/bundle.js";
 import type { MatchContext } from "../../src/core/types.js";
 
 interface ConformanceCase {
@@ -19,7 +19,7 @@ interface ConformanceFile {
 
 const fixturePath = fileURLToPath(new URL("../fixtures/core-conformance.json", import.meta.url));
 const fixture = JSON.parse(readFileSync(fixturePath, "utf-8")) as ConformanceFile;
-const core = createCore(loadBundledData());
+const core = createCore(bundledCoreData);
 
 // Cases the bundled templates do not cover yet. They stay listed so the gap is visible.
 const NOT_YET_COVERED = new Set<string>();

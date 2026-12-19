@@ -10,12 +10,12 @@ src/core/
   data/
     actions/*.json   one file per domain: the phrases and what they mean
     lexicon.json     synonyms that are swapped before matching
+    bundle.ts        imports the files above (add a line here for each new domain file)
   types.ts           the shapes of the data files
   slots/             how each kind of blank ({track}, {bpm}...) is read
   registry/          checks the data when it loads and compiles the phrases
   matcher/           finds the one phrase that matches
   lexicon/           applies the synonyms
-  node/              reads data/ from disk (Node only; hosts can supply their own data)
 ```
 
 ## Adding a phrase

@@ -15,6 +15,7 @@ import {
   type MusicalContextSnapshot,
   type MusicalObjectEntity,
 } from "../context/lastMusicalObject.js";
+import { parseWithCore } from "./coreParse.js";
 import { parseTextToIntents, splitClauses, type ParseContext, type ParseResult } from "../nlp/parser/intentParser.js";
 import { interpretRecognition, type RecognitionInput, type RecognitionResult } from "../nlp/recognition/recognition.js";
 
@@ -27,6 +28,20 @@ type PendingObject = {
 
 const normalize = (value: string): string =>
   value.trim().toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ");
+
+/** The track the user is working on: the last musical object's track, else the Live selection. */
+const focusTrackName = (
+  object: LastMusicalObjectValue | null | undefined,
+  snapshot: MusicalContextSnapshot
+): string | undefined => {
+  const selectedId = snapshot.visible_track_ids?.includes(snapshot.selected_track_id ?? "")
+    ? snapshot.selected_track_id
+    : null;
+  const trackId = object?.reference.entityType === "track"
+    ? object.reference.entityId
+    : (object?.ancestors.find((ancestor) => ancestor.entityType === "track")?.entityId ?? selectedId);
+  return snapshot.entities.find((entity) => entity.type === "track" && entity.id === trackId)?.name;
+};
 
 const contextDependentCommand = /^(?:(?:a\s+bit\s+)?more|(?:turn|move)\s+(?:it|that)\s+(?:up|down)|(?:delete|remove|duplicate|rename|mute|unmute|un-mute|solo|unsolo|un-solo|arm|disarm|select)\s+(?:it|that|this)|(?:launch|fire|trigger)\s+(?:the\s+)?(?:(?:selected|current)\s+)?(?:it|that|clip|scene))[.!?]?$/i;
 
@@ -268,6 +283,10 @@ export class MantraEngine {
     if ((this.pendingExecutions > 0 || this.pendingObject) &&
       clauses.some((clause) => contextDependentCommand.test(clause.raw.trim()))) {
       return { intents: [], clarifications: ["That action is still running. Please retry after Live synchronizes."] };
+    }
+    if (clauses.length <= 1) {
+      const coreResult = parseWithCore(text, snapshot, focusTrackName(activeObject, snapshot));
+      if (coreResult) return coreResult;
     }
     const contextualSnapshot = this.snapshotForOverride(snapshot, activeObject);
     const previousFocus = this.parameterFocus &&
