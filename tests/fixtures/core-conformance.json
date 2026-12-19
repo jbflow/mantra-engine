@@ -134,6 +134,16 @@
       "expect": { "outcome": "intent", "intent": { "domain": "mixer", "intent": { "action": "decrease", "target": { "track_name": "Lead Vocal" }, "control": "pan", "amount": 10 } } }
     },
     {
+      "id": "mixer.increase_pan_on_track_without_device",
+      "utterance": "increase the pan on Keys by 10",
+      "expect": { "outcome": "intent", "intent": { "domain": "mixer", "intent": { "action": "increase", "target": { "track_name": "Keys" }, "control": "pan", "amount": 10 } } }
+    },
+    {
+      "id": "mixer.set_pan_on_track_without_device",
+      "utterance": "set the pan on Bass to 20",
+      "expect": { "outcome": "intent", "intent": { "domain": "mixer", "intent": { "action": "set", "target": { "track_name": "Bass" }, "control": "pan", "display_value": 20 } } }
+    },
+    {
       "id": "parameters.decrease_frequency",
       "utterance": "decrease the frequency on keys eq eight by 200 hertz",
       "expect": { "outcome": "intent", "intent": { "domain": "parameters", "intent": { "action": "decrease", "target": { "track_name": "Keys", "device_name": "EQ Eight", "parameter_name": "Frequency" }, "amount": 200, "unit": "hz" } } }
