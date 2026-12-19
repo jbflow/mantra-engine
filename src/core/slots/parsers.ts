@@ -52,7 +52,8 @@ export const choiceSlot: SlotParser = (raw, definition) => {
 
 /**
  * Matches a device by name on any track in the session, ignoring case.
- * Returns the canonical name. It does not check which track holds the device.
+ * Returns the canonical name. A slot with `on` naming a track slot is also
+ * checked against that track by the matcher.
  */
 export const deviceSlot: SlotParser = (raw, _definition, context) => {
   const wanted = raw.trim().toLowerCase();

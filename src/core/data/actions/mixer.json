@@ -12,6 +12,26 @@
       "fixed": { "control": "volume" }
     },
     {
+      "action": "set",
+      "templates": ["set {track} pan to {display_value}"],
+      "slots": {
+        "track": { "type": "track" },
+        "display_value": { "type": "number" }
+      },
+      "target": "track",
+      "fixed": { "control": "pan" }
+    },
+    {
+      "action": "decrease",
+      "templates": ["decrease {track} volume by {amount}"],
+      "slots": {
+        "track": { "type": "track" },
+        "amount": { "type": "number", "min": 0 }
+      },
+      "target": "track",
+      "fixed": { "control": "volume" }
+    },
+    {
       "action": "decrease",
       "templates": ["pan {track} left by {amount}"],
       "slots": {

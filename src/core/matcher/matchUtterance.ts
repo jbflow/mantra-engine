@@ -54,6 +54,13 @@ function matchTemplate(
     values[name] = value;
   }
 
+  for (const [name, slot] of Object.entries(definition.slots ?? {})) {
+    if (slot.type !== "device" || slot.on === undefined) continue;
+    const trackName = (values[slot.on as string] as { track_name?: string } | undefined)?.track_name;
+    const track = context.tracks.find((t) => t.name === trackName);
+    if (!track?.devices?.includes(values[name] as string)) return undefined;
+  }
+
   const intent: Record<string, unknown> & { action: string } = {
     action: compiled.action,
     ...(definition.fixed ?? {}),

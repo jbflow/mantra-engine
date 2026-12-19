@@ -46,6 +46,28 @@
       "implicit_target": true
     },
     {
+      "action": "arm",
+      "templates": ["arm {track}"],
+      "slots": { "track": { "type": "track" } },
+      "target": "track"
+    },
+    {
+      "action": "arm",
+      "templates": ["arm", "arm it", "arm the track", "arm this track"],
+      "implicit_target": true
+    },
+    {
+      "action": "disarm",
+      "templates": ["disarm {track}"],
+      "slots": { "track": { "type": "track" } },
+      "target": "track"
+    },
+    {
+      "action": "disarm",
+      "templates": ["disarm", "disarm it", "disarm the track", "disarm this track"],
+      "implicit_target": true
+    },
+    {
       "action": "create_track",
       "templates": ["create a {type} {role} track", "create a {type} track"],
       "slots": {
@@ -57,7 +79,7 @@
       "action": "select_device",
       "templates": ["select {device_name} on {track}"],
       "slots": {
-        "device_name": { "type": "device" },
+        "device_name": { "type": "device", "on": "track" },
         "track": { "type": "track" }
       },
       "target": "track"
@@ -66,7 +88,7 @@
       "action": "rename_device",
       "templates": ["rename {device_name} on {track} to {name}"],
       "slots": {
-        "device_name": { "type": "device" },
+        "device_name": { "type": "device", "on": "track" },
         "track": { "type": "track" },
         "name": { "type": "text" }
       },
@@ -76,7 +98,7 @@
       "action": "delete_device",
       "templates": ["delete {device_name} from {track}"],
       "slots": {
-        "device_name": { "type": "device" },
+        "device_name": { "type": "device", "on": "track" },
         "track": { "type": "track" }
       },
       "target": "track"

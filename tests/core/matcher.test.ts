@@ -190,4 +190,33 @@ describe("createCore().match", () => {
       intent: { domain: "structure", intent: { action: "mute", target: { track_name: "Bass" } } },
     });
   });
+
+  it("rejects a device that is on a different track from the one named", () => {
+    const pairing: MatchContext = {
+      tracks: [
+        { name: "Bass", type: "midi", devices: ["Operator"] },
+        { name: "Lead Vocal", type: "audio", devices: ["Eq Eight"] },
+      ],
+    };
+    const core = createCore({
+      files: [
+        {
+          domain: "structure",
+          actions: [
+            {
+              action: "select_device",
+              templates: ["select {device_name} on {track}"],
+              slots: { device_name: { type: "device", on: "track" }, track: { type: "track" } },
+              target: "track",
+            },
+          ],
+        },
+      ],
+    });
+    assert.deepEqual(core.match("select eq eight on bass", pairing), { outcome: "unrecognised" });
+    assert.deepEqual(core.match("select operator on bass", pairing), {
+      outcome: "intent",
+      intent: { domain: "structure", intent: { action: "select_device", target: { track_name: "Bass" }, device_name: "Operator" } },
+    });
+  });
 });

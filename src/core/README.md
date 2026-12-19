@@ -64,13 +64,13 @@ blank with no declared slot, or a slot no template uses.
 | `text`   | any words                              |                            |
 | `track`  | the name of a track in the session     | matched ignoring case      |
 | `scene`  | the name of a scene in the session     | matched ignoring case      |
-| `device` | the name of a device on any track      | matched ignoring case      |
+| `device` | the name of a device on any track (or the track named by `on`) | matched ignoring case |
 | `choice` | one of a fixed list of words           | `options`                  |
 | `parameter` | the name of a parameter on any device | matched ignoring case      |
 
 A `track`, `scene` or `device` blank only matches names that exist in the session context. This
-means the core never guesses at a name. A `device` blank is not yet checked against the track
-named in the same phrase, so a device on another track can still match.
+means the core never guesses at a name. A `device` blank with `"on": "<track slot>"` only matches a
+device on that track.
 
 ## Synonyms
 
