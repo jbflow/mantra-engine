@@ -67,6 +67,10 @@ export function loadRegistry(
         }
       }
 
+      if (definition.toggle && slots[definition.toggle.from]?.type !== "choice") {
+        throw new RegistryError(`${where}: toggle reads "${definition.toggle.from}", which is not a choice slot`);
+      }
+
       const used = new Set<string>();
       for (const template of definition.templates) {
         const slotNames: string[] = [];

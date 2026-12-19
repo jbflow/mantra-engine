@@ -7,7 +7,7 @@
  */
 
 export interface MatchContext {
-  tracks: { name: string; devices?: string[] }[];
+  tracks: { name: string; devices?: string[]; mute?: boolean; solo?: boolean; arm?: boolean }[];
   scenes?: string[];
   /** Parameter names on the session's devices, used by `parameter` slots. */
   parameters?: string[];
@@ -39,6 +39,12 @@ export interface ActionDefinition {
   target?: string | string[];
   /** Target the selected track from context when the phrase names no track. */
   implicit_target?: boolean;
+  /**
+   * Chooses the action from the target track's current state. `from` names a
+   * choice slot whose option is also the track flag to read (mute, solo, arm).
+   * If that flag is on the `off` action is used, otherwise the `on` action.
+   */
+  toggle?: { from: string; pairs: Record<string, { on: string; off: string }> };
 }
 
 export interface DomainFile {

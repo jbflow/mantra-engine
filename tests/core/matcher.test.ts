@@ -151,6 +151,36 @@ describe("createCore().match", () => {
     assert.deepEqual(core.match("mute", { ...context, selected_track: undefined }), { outcome: "unrecognised" });
   });
 
+  it("chooses a toggle's action from the track state, and falls back when the state is unknown", () => {
+    const core = createCore({
+      files: [
+        {
+          domain: "structure",
+          actions: [
+            {
+              action: "toggle",
+              templates: ["toggle {property}[ {track}]"],
+              slots: {
+                property: { type: "choice", options: ["mute", "solo"] },
+                track: { type: "track", default: "selected_track" },
+              },
+              target: "track",
+              implicit_target: true,
+              toggle: { from: "property", pairs: { mute: { on: "mute", off: "unmute" } } },
+            },
+          ],
+        },
+      ],
+    });
+    const tracks = [{ name: "Keys", mute: true }, { name: "Bass" }];
+    assert.deepEqual(core.match("toggle mute Keys", { ...context, tracks }), {
+      outcome: "intent",
+      intent: { domain: "structure", intent: { action: "unmute", target: { track_name: "Keys" } } },
+    });
+    assert.deepEqual(core.match("toggle mute Bass", { ...context, tracks }), { outcome: "unrecognised" });
+    assert.deepEqual(core.match("toggle solo Keys", { ...context, tracks }), { outcome: "unrecognised" });
+  });
+
   it("does not take a pronoun or another object's phrase as a track", () => {
     const core = createCore({
       files: [

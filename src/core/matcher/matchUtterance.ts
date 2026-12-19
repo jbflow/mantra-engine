@@ -105,5 +105,21 @@ function matchTemplate(
     intent.target = { track_name: context.selected_track };
   }
 
+  if (definition.toggle) {
+    const { from, pairs } = definition.toggle;
+    const property = String(values[from]);
+    const pair = pairs[property];
+    const trackName = (intent.target as { track_name?: string } | undefined)?.track_name;
+    // A numeric name is a 1-based track index, as the Remote Script reads it.
+    const track = /^\d+$/.test(trackName ?? "")
+      ? context.tracks[Number(trackName) - 1]
+      : context.tracks.find((t) => t.name === trackName);
+    const state = track?.[property as "mute" | "solo" | "arm"];
+    // Without a known state the action cannot be chosen, so the phrase falls back.
+    if (!pair || typeof state !== "boolean") return undefined;
+    intent.action = state ? pair.off : pair.on;
+    delete intent[from];
+  }
+
   return { domain: compiled.domain, intent };
 }

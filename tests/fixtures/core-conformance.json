@@ -3,10 +3,10 @@
   "context": {
     "tempo": 120,
     "tracks": [
-      { "name": "Drums", "type": "midi", "devices": [] },
-      { "name": "Bass", "type": "midi", "devices": ["Operator"] },
-      { "name": "Keys", "type": "midi", "devices": ["EQ Eight", "Operator"] },
-      { "name": "Lead Vocal", "type": "audio", "devices": [] }
+      { "name": "Drums", "type": "midi", "devices": [], "mute": false, "solo": false, "arm": false },
+      { "name": "Bass", "type": "midi", "devices": ["Operator"], "mute": true, "solo": false, "arm": false },
+      { "name": "Keys", "type": "midi", "devices": ["EQ Eight", "Operator"], "mute": false, "solo": false, "arm": true },
+      { "name": "Lead Vocal", "type": "audio", "devices": [], "mute": false, "solo": true, "arm": false }
     ],
     "scenes": ["Intro", "Chorus"],
     "selected_track": "Keys",
@@ -119,6 +119,16 @@
       "expect": { "outcome": "intent", "intent": { "domain": "mixer", "intent": { "action": "increase", "target": { "track_name": "Lead Vocal" }, "control": "volume", "amount": 2 } } }
     },
     {
+      "id": "mixer.increase_volume_on_track_with_unit",
+      "utterance": "increase the volume on Keys by 3 db",
+      "expect": { "outcome": "intent", "intent": { "domain": "mixer", "intent": { "action": "increase", "target": { "track_name": "Keys" }, "control": "volume", "amount": 3, "unit": "db" } } }
+    },
+    {
+      "id": "mixer.decrease_volume_on_track_without_unit",
+      "utterance": "decrease the volume on Bass by 2",
+      "expect": { "outcome": "intent", "intent": { "domain": "mixer", "intent": { "action": "decrease", "target": { "track_name": "Bass" }, "control": "volume", "amount": 2 } } }
+    },
+    {
       "id": "mixer.decrease_pan",
       "utterance": "pan lead vocal left by 10",
       "expect": { "outcome": "intent", "intent": { "domain": "mixer", "intent": { "action": "decrease", "target": { "track_name": "Lead Vocal" }, "control": "pan", "amount": 10 } } }
@@ -197,6 +207,21 @@
       "id": "structure.mute_track_number",
       "utterance": "mute track 1",
       "expect": { "outcome": "intent", "intent": { "domain": "structure", "intent": { "action": "mute", "target": { "track_name": "1" } } } }
+    },
+    {
+      "id": "structure.toggle_mute_unmutes_muted_track",
+      "utterance": "toggle mute Bass",
+      "expect": { "outcome": "intent", "intent": { "domain": "structure", "intent": { "action": "unmute", "target": { "track_name": "Bass" } } } }
+    },
+    {
+      "id": "structure.toggle_arm_disarms_armed_selected_track",
+      "utterance": "flip arm",
+      "expect": { "outcome": "intent", "intent": { "domain": "structure", "intent": { "action": "disarm_track", "target": { "track_name": "Keys" } } } }
+    },
+    {
+      "id": "structure.toggle_solo_solos_unsoloed_track_number",
+      "utterance": "toggle solo track 1",
+      "expect": { "outcome": "intent", "intent": { "domain": "structure", "intent": { "action": "solo", "target": { "track_name": "1" } } } }
     },
     {
       "id": "structure.solo_the_track_name",

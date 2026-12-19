@@ -8,7 +8,13 @@ const core = createCore(bundledCoreData);
 
 /** Builds the core's view of the Live session from the engine snapshot. */
 export const toMatchContext = (snapshot: MusicalContextSnapshot, selectedTrack?: string): MatchContext => ({
-  tracks: (snapshot.tracks ?? []).map((track) => ({ name: track.name, devices: [...(track.devices ?? [])] })),
+  tracks: (snapshot.tracks ?? []).map((track) => ({
+    name: track.name,
+    devices: [...(track.devices ?? [])],
+    mute: track.mute,
+    solo: track.solo,
+    arm: track.arm,
+  })),
   scenes: (snapshot.scenes ?? []).map((scene) => scene.name),
   parameters: snapshot.entities.filter((entity) => entity.type === "parameter").map((entity) => entity.name),
   selected_track: selectedTrack,

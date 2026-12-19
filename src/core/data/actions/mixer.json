@@ -3,7 +3,7 @@
   "actions": [
     {
       "action": "set",
-      "templates": ["set {track} volume to {display_value}"],
+      "templates": ["set {track} volume to {display_value}", "set the volume on {track} to {display_value}"],
       "slots": {
         "track": { "type": "track" },
         "display_value": { "type": "number" }
@@ -23,10 +23,11 @@
     },
     {
       "action": "decrease",
-      "templates": ["decrease {track} volume by {amount}"],
+      "templates": ["decrease {track} volume by {amount}", "decrease the volume on {track} by {amount}", "decrease the volume on {track} by {amount} {unit}"],
       "slots": {
         "track": { "type": "track" },
-        "amount": { "type": "number", "min": 0 }
+        "amount": { "type": "number", "min": 0 },
+        "unit": { "type": "unit" }
       },
       "target": "track",
       "fixed": { "control": "volume" }
@@ -43,10 +44,11 @@
     },
     {
       "action": "increase",
-      "templates": ["increase {track} volume by {amount}"],
+      "templates": ["increase {track} volume by {amount}", "increase the volume on {track} by {amount}", "increase the volume on {track} by {amount} {unit}"],
       "slots": {
         "track": { "type": "track" },
-        "amount": { "type": "number", "min": 0 }
+        "amount": { "type": "number", "min": 0 },
+        "unit": { "type": "unit" }
       },
       "target": "track",
       "fixed": { "control": "volume" }
