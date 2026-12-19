@@ -50,8 +50,16 @@ function matchTemplate(
     const name = compiled.slotNames[i];
     const slot = definition.slots?.[name];
     if (!slot) return undefined;
-    const value = parsers[slot.type](match[i + 1], slot, context);
-    if (value === undefined) return undefined;
+    const raw = match[i + 1];
+    let value: unknown;
+    if (raw === undefined) {
+      // An optional group was left out of the phrase, for example "mute" for "mute[ {track}]".
+      if (slot.default !== "selected_track" || !context.selected_track) return undefined;
+      value = { track_name: context.selected_track };
+    } else {
+      value = parsers[slot.type](raw, slot, context);
+      if (value === undefined) return undefined;
+    }
     values[(slot.field as string | undefined) ?? name] = value;
   }
 
@@ -69,11 +77,6 @@ function matchTemplate(
 
   for (const [field, { from, rule }] of Object.entries(definition.derive ?? {})) {
     intent[field] = DERIVE_RULES[rule](String(values[from]));
-  }
-
-  if (definition.implicit_target) {
-    if (!context.selected_track) return undefined;
-    intent.target = { track_name: context.selected_track };
   }
 
   const targetNames = Array.isArray(definition.target)
@@ -95,6 +98,12 @@ function matchTemplate(
   }
 
   if (composite) intent.target = target;
+
+  // A phrase with no track of its own ("mute it") takes the selected track.
+  if (definition.implicit_target && intent.target === undefined) {
+    if (!context.selected_track) return undefined;
+    intent.target = { track_name: context.selected_track };
+  }
 
   return { domain: compiled.domain, intent };
 }

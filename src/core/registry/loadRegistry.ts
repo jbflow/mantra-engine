@@ -20,6 +20,7 @@ export class RegistryError extends Error {
 }
 
 const PLACEHOLDER = /\{([a-z_][a-z0-9_]*)\}/g;
+const OPTIONAL = /\[([^\]]*)\]/;
 
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -65,27 +66,31 @@ export function loadRegistry(
           throw new RegistryError(`${where}: derived field "${field}" uses unknown rule "${rule}"`);
         }
       }
-      if (definition.implicit_target && targets.length > 0) {
-        throw new RegistryError(`${where}: implicit_target cannot be combined with a slot target`);
-      }
 
       const used = new Set<string>();
       for (const template of definition.templates) {
         const slotNames: string[] = [];
-        let pattern = "";
-        let last = 0;
-        for (const match of template.matchAll(PLACEHOLDER)) {
-          const name = match[1];
-          if (!slots[name]) {
-            throw new RegistryError(`${where}: template "${template}" uses undeclared slot "${name}"`);
+        // Text in [square brackets] is optional, for example "mute[ {track}]".
+        const compileText = (text: string): string => {
+          let pattern = "";
+          let last = 0;
+          for (const match of text.matchAll(PLACEHOLDER)) {
+            const name = match[1];
+            if (!slots[name]) {
+              throw new RegistryError(`${where}: template "${template}" uses undeclared slot "${name}"`);
+            }
+            pattern += escapeRegExp(text.slice(last, match.index));
+            pattern += "(.+?)";
+            slotNames.push(name);
+            used.add(name);
+            last = (match.index ?? 0) + match[0].length;
           }
-          pattern += escapeRegExp(template.slice(last, match.index));
-          pattern += "(.+?)";
-          slotNames.push(name);
-          used.add(name);
-          last = (match.index ?? 0) + match[0].length;
-        }
-        pattern += escapeRegExp(template.slice(last));
+          return pattern + escapeRegExp(text.slice(last));
+        };
+        const pattern = template
+          .split(OPTIONAL)
+          .map((piece, index) => (index % 2 === 1 ? `(?:${compileText(piece)})?` : compileText(piece)))
+          .join("");
 
         compiled.push({
           domain: file.domain,

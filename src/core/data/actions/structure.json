@@ -3,68 +3,44 @@
   "actions": [
     {
       "action": "mute",
-      "templates": ["mute {track}"],
-      "slots": { "track": { "type": "track" } },
-      "target": "track"
-    },
-    {
-      "action": "mute",
-      "templates": ["mute", "mute it", "mute the track", "mute this track"],
+      "templates": ["mute[ {track}]", "mute it", "mute the track", "mute this track"],
+      "slots": { "track": { "type": "track", "default": "selected_track" } },
+      "target": "track",
       "implicit_target": true
     },
     {
       "action": "unmute",
-      "templates": ["unmute {track}"],
-      "slots": { "track": { "type": "track" } },
-      "target": "track"
-    },
-    {
-      "action": "unmute",
-      "templates": ["unmute", "unmute it", "unmute the track", "unmute this track"],
+      "templates": ["unmute[ {track}]", "unmute it", "unmute the track", "unmute this track"],
+      "slots": { "track": { "type": "track", "default": "selected_track" } },
+      "target": "track",
       "implicit_target": true
     },
     {
       "action": "solo",
-      "templates": ["solo {track}"],
-      "slots": { "track": { "type": "track" } },
-      "target": "track"
-    },
-    {
-      "action": "solo",
-      "templates": ["solo", "solo it", "solo the track", "solo this track"],
+      "templates": ["solo[ {track}]", "solo it", "solo the track", "solo this track"],
+      "slots": { "track": { "type": "track", "default": "selected_track" } },
+      "target": "track",
       "implicit_target": true
     },
     {
       "action": "unsolo",
-      "templates": ["unsolo {track}"],
-      "slots": { "track": { "type": "track" } },
-      "target": "track"
-    },
-    {
-      "action": "unsolo",
-      "templates": ["unsolo", "unsolo it", "unsolo the track", "unsolo this track"],
+      "templates": ["unsolo[ {track}]", "unsolo it", "unsolo the track", "unsolo this track"],
+      "slots": { "track": { "type": "track", "default": "selected_track" } },
+      "target": "track",
       "implicit_target": true
     },
     {
       "action": "arm_track",
-      "templates": ["arm {track}"],
-      "slots": { "track": { "type": "track" } },
-      "target": "track"
-    },
-    {
-      "action": "arm_track",
-      "templates": ["arm", "arm it", "arm the track", "arm this track"],
+      "templates": ["arm[ {track}]", "arm it", "arm the track", "arm this track"],
+      "slots": { "track": { "type": "track", "default": "selected_track" } },
+      "target": "track",
       "implicit_target": true
     },
     {
       "action": "disarm_track",
-      "templates": ["disarm {track}"],
-      "slots": { "track": { "type": "track" } },
-      "target": "track"
-    },
-    {
-      "action": "disarm_track",
-      "templates": ["disarm", "disarm it", "disarm the track", "disarm this track"],
+      "templates": ["disarm[ {track}]", "disarm it", "disarm the track", "disarm this track"],
+      "slots": { "track": { "type": "track", "default": "selected_track" } },
+      "target": "track",
       "implicit_target": true
     },
     {

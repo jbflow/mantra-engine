@@ -127,6 +127,30 @@ describe("createCore().match", () => {
     });
   });
 
+  it("takes the selected track when a bare mute names none, and fails without one", () => {
+    const core = createCore({
+      files: [
+        {
+          domain: "structure",
+          actions: [
+            {
+              action: "mute",
+              templates: ["mute[ {track}]"],
+              slots: { track: { type: "track", default: "selected_track" } },
+              target: "track",
+            },
+          ],
+        },
+      ],
+    });
+    const withSelection = { ...context, tracks: [{ name: "Keys" }], selected_track: "Keys" };
+    assert.deepEqual(core.match("mute", withSelection), {
+      outcome: "intent",
+      intent: { domain: "structure", intent: { action: "mute", target: { track_name: "Keys" } } },
+    });
+    assert.deepEqual(core.match("mute", { ...context, selected_track: undefined }), { outcome: "unrecognised" });
+  });
+
   it("does not take a pronoun or another object's phrase as a track", () => {
     const core = createCore({
       files: [
