@@ -134,6 +134,96 @@
         "track": { "type": "track" }
       },
       "target": "track"
+    },
+    {
+      "action": "rename_scene",
+      "templates": ["rename scene {scene_name} to {name}", "rename the scene {scene_name} to {name}"],
+      "slots": {
+        "scene_name": { "type": "text" },
+        "name": { "type": "text" }
+      },
+      "target": ["scene_name"]
+    },
+    {
+      "action": "select_scene",
+      "templates": ["select scene {scene_name}", "select the scene {scene_name}"],
+      "slots": {
+        "scene_name": { "type": "text" }
+      },
+      "target": ["scene_name"]
+    },
+    {
+      "action": "delete_scene",
+      "templates": ["delete scene {scene_name}", "delete the scene {scene_name}", "remove scene {scene_name}"],
+      "slots": {
+        "scene_name": { "type": "text" }
+      },
+      "target": ["scene_name"]
+    },
+    {
+      "action": "duplicate_scene",
+      "templates": ["duplicate scene {scene_name}", "duplicate the scene {scene_name}"],
+      "slots": {
+        "scene_name": { "type": "text" }
+      },
+      "target": ["scene_name"]
+    },
+    {
+      "action": "rename_clip",
+      "templates": ["rename clip {clip_name} on {track} to {name}"],
+      "slots": {
+        "clip_name": { "type": "text" },
+        "track": { "type": "track" },
+        "name": { "type": "text" }
+      },
+      "target": ["track", "clip_name"]
+    },
+    {
+      "action": "select_clip",
+      "templates": ["select clip {clip_name} on {track}"],
+      "slots": {
+        "clip_name": { "type": "text" },
+        "track": { "type": "track" }
+      },
+      "target": ["track", "clip_name"]
+    },
+    {
+      "action": "delete_clip",
+      "templates": ["delete clip {clip_name} on {track}", "remove clip {clip_name} on {track}"],
+      "slots": {
+        "clip_name": { "type": "text" },
+        "track": { "type": "track" }
+      },
+      "target": ["track", "clip_name"]
+    },
+    {
+      "action": "duplicate_clip",
+      "templates": ["duplicate clip {clip_name} on {track}"],
+      "slots": {
+        "clip_name": { "type": "text" },
+        "track": { "type": "track" }
+      },
+      "target": ["track", "clip_name"]
+    },
+    {
+      "action": "load_device",
+      "templates": ["load instrument {device} on {track}"],
+      "slots": {
+        "device": { "type": "text" },
+        "track": { "type": "track" }
+      },
+      "target": "track",
+      "fixed": { "kind": "instrument" }
+    },
+    {
+      "action": "load_device",
+      "templates": ["load effect {device} on {track}"],
+      "slots": {
+        "device": { "type": "text" },
+        "track": { "type": "track" }
+      },
+      "target": "track",
+      "fixed": { "kind": "effect" }
     }
   ]
 }

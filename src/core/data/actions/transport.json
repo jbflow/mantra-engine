@@ -11,9 +11,71 @@
     },
     {
       "action": "set_tempo",
-      "templates": ["set tempo to {bpm}", "tempo {bpm}"],
+      "templates": ["set tempo to {bpm}", "tempo {bpm}", "bpm {bpm}"],
       "slots": {
         "bpm": { "type": "number", "min": 20, "max": 999 }
+      }
+    },
+    {
+      "action": "record",
+      "templates": ["record"]
+    },
+    {
+      "action": "toggle_record",
+      "templates": ["toggle record"]
+    },
+    {
+      "action": "metronome_on",
+      "templates": ["metronome on"]
+    },
+    {
+      "action": "metronome_off",
+      "templates": ["metronome off"]
+    },
+    {
+      "action": "loop_on",
+      "templates": ["loop on"]
+    },
+    {
+      "action": "loop_off",
+      "templates": ["loop off"]
+    },
+    {
+      "action": "set_loop",
+      "templates": ["loop from {start_bars} bars for {length_bars} bars", "loop from {start_bars} bar for {length_bars} bar"],
+      "slots": {
+        "start_bars": { "type": "number", "min": 1, "field": "startBars" },
+        "length_bars": { "type": "number", "min": 1, "field": "lengthBars" }
+      }
+    },
+    {
+      "action": "locate",
+      "templates": ["locate {bars} bars", "locate {bars} bar"],
+      "slots": {
+        "bars": { "type": "number", "min": 1 }
+      }
+    },
+    {
+      "action": "locate",
+      "templates": ["locate {bars} bars {beats} beats"],
+      "slots": {
+        "bars": { "type": "number", "min": 1 },
+        "beats": { "type": "number", "min": 1 }
+      }
+    },
+    {
+      "action": "locate",
+      "templates": ["locate {timecode}"],
+      "slots": {
+        "timecode": { "type": "timecode" }
+      }
+    },
+    {
+      "action": "set_time_signature",
+      "templates": ["time signature {numerator} {denominator}", "time signature {numerator}/{denominator}"],
+      "slots": {
+        "numerator": { "type": "number", "min": 1 },
+        "denominator": { "type": "number", "min": 1 }
       }
     }
   ]

@@ -82,7 +82,7 @@ export function loadRegistry(
           domain: file.domain,
           action: definition.action,
           template,
-          pattern: new RegExp(`^${pattern}$`),
+          pattern: new RegExp(`^${pattern}$`, "i"),
           slotNames,
           definition,
         });

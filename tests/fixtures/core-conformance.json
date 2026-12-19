@@ -24,6 +24,46 @@
       "expect": { "outcome": "intent", "intent": { "domain": "transport", "intent": { "action": "set_tempo", "bpm": 128 } } }
     },
     {
+      "id": "transport.record",
+      "utterance": "record",
+      "expect": { "outcome": "intent", "intent": { "domain": "transport", "intent": { "action": "record" } } }
+    },
+    {
+      "id": "transport.toggle_record",
+      "utterance": "toggle record",
+      "expect": { "outcome": "intent", "intent": { "domain": "transport", "intent": { "action": "toggle_record" } } }
+    },
+    {
+      "id": "transport.metronome_on",
+      "utterance": "metronome on",
+      "expect": { "outcome": "intent", "intent": { "domain": "transport", "intent": { "action": "metronome_on" } } }
+    },
+    {
+      "id": "transport.loop_off",
+      "utterance": "loop off",
+      "expect": { "outcome": "intent", "intent": { "domain": "transport", "intent": { "action": "loop_off" } } }
+    },
+    {
+      "id": "transport.set_loop",
+      "utterance": "loop from 5 bars for 4 bars",
+      "expect": { "outcome": "intent", "intent": { "domain": "transport", "intent": { "action": "set_loop", "startBars": 5, "lengthBars": 4 } } }
+    },
+    {
+      "id": "transport.locate_bars_beats",
+      "utterance": "locate 9 bars 2 beats",
+      "expect": { "outcome": "intent", "intent": { "domain": "transport", "intent": { "action": "locate", "bars": 9, "beats": 2 } } }
+    },
+    {
+      "id": "transport.locate_timecode",
+      "utterance": "locate 0:01:02.5",
+      "expect": { "outcome": "intent", "intent": { "domain": "transport", "intent": { "action": "locate", "timecode": "0:01:02.5" } } }
+    },
+    {
+      "id": "transport.set_time_signature",
+      "utterance": "time signature 3/4",
+      "expect": { "outcome": "intent", "intent": { "domain": "transport", "intent": { "action": "set_time_signature", "numerator": 3, "denominator": 4 } } }
+    },
+    {
       "id": "structure.create_track",
       "utterance": "create a midi bass track",
       "expect": { "outcome": "intent", "intent": { "domain": "structure", "intent": { "action": "create_track", "type": "midi", "role": "bass" } } }
@@ -92,6 +132,81 @@
       "id": "structure.mute_selected_track",
       "utterance": "mute the track",
       "expect": { "outcome": "intent", "intent": { "domain": "structure", "intent": { "action": "mute", "target": { "track_name": "Keys" } } } }
+    },
+    {
+      "id": "structure.rename_scene",
+      "utterance": "rename scene Intro to Verse",
+      "expect": { "outcome": "intent", "intent": { "domain": "structure", "intent": { "action": "rename_scene", "target": { "scene_name": "Intro" }, "name": "Verse" } } }
+    },
+    {
+      "id": "structure.select_scene",
+      "utterance": "select scene Chorus",
+      "expect": { "outcome": "intent", "intent": { "domain": "structure", "intent": { "action": "select_scene", "target": { "scene_name": "Chorus" } } } }
+    },
+    {
+      "id": "structure.delete_scene",
+      "utterance": "delete scene Intro",
+      "expect": { "outcome": "intent", "intent": { "domain": "structure", "intent": { "action": "delete_scene", "target": { "scene_name": "Intro" } } } }
+    },
+    {
+      "id": "structure.duplicate_scene",
+      "utterance": "duplicate scene Chorus",
+      "expect": { "outcome": "intent", "intent": { "domain": "structure", "intent": { "action": "duplicate_scene", "target": { "scene_name": "Chorus" } } } }
+    },
+    {
+      "id": "structure.rename_clip",
+      "utterance": "rename clip Verse on Keys to Hook",
+      "expect": { "outcome": "intent", "intent": { "domain": "structure", "intent": { "action": "rename_clip", "target": { "track_name": "Keys", "clip_name": "Verse" }, "name": "Hook" } } }
+    },
+    {
+      "id": "structure.select_clip",
+      "utterance": "select clip Verse on Keys",
+      "expect": { "outcome": "intent", "intent": { "domain": "structure", "intent": { "action": "select_clip", "target": { "track_name": "Keys", "clip_name": "Verse" } } } }
+    },
+    {
+      "id": "structure.delete_clip",
+      "utterance": "delete clip Verse on Keys",
+      "expect": { "outcome": "intent", "intent": { "domain": "structure", "intent": { "action": "delete_clip", "target": { "track_name": "Keys", "clip_name": "Verse" } } } }
+    },
+    {
+      "id": "structure.duplicate_clip",
+      "utterance": "duplicate clip Verse on Keys",
+      "expect": { "outcome": "intent", "intent": { "domain": "structure", "intent": { "action": "duplicate_clip", "target": { "track_name": "Keys", "clip_name": "Verse" } } } }
+    },
+    {
+      "id": "structure.load_instrument",
+      "utterance": "load instrument Analog on Bass",
+      "expect": { "outcome": "intent", "intent": { "domain": "structure", "intent": { "action": "load_device", "target": { "track_name": "Bass" }, "device": "Analog", "kind": "instrument" } } }
+    },
+    {
+      "id": "structure.load_effect",
+      "utterance": "load effect Reverb on Keys",
+      "expect": { "outcome": "intent", "intent": { "domain": "structure", "intent": { "action": "load_device", "target": { "track_name": "Keys" }, "device": "Reverb", "kind": "effect" } } }
+    },
+    {
+      "id": "performance.trigger_scene_short",
+      "utterance": "trigger scene Chorus",
+      "expect": { "outcome": "intent", "intent": { "domain": "performance", "intent": { "action": "trigger_scene", "scene_name": "Chorus" } } }
+    },
+    {
+      "id": "performance.trigger_clip_short",
+      "utterance": "trigger clip Verse on Keys",
+      "expect": { "outcome": "intent", "intent": { "domain": "performance", "intent": { "action": "trigger_clip", "clip_name": "Verse", "target": { "track_name": "Keys" } } } }
+    },
+    {
+      "id": "parameters.increase_db",
+      "utterance": "increase the Gain on Keys EQ Eight by 3 db",
+      "expect": { "outcome": "intent", "intent": { "domain": "parameters", "intent": { "action": "increase", "target": { "track_name": "Keys", "device_name": "EQ Eight", "parameter_name": "Gain" }, "amount": 3, "unit": "db" } } }
+    },
+    {
+      "id": "parameters.set_percent",
+      "utterance": "set the Frequency on Keys EQ Eight to 50 percent",
+      "expect": { "outcome": "intent", "intent": { "domain": "parameters", "intent": { "action": "set", "target": { "track_name": "Keys", "device_name": "EQ Eight", "parameter_name": "Frequency" }, "amount": 50, "unit": "%" } } }
+    },
+    {
+      "id": "parameters.decrease_unitless",
+      "utterance": "decrease the Frequency on Keys EQ Eight by 200",
+      "expect": { "outcome": "intent", "intent": { "domain": "parameters", "intent": { "action": "decrease", "target": { "track_name": "Keys", "device_name": "EQ Eight", "parameter_name": "Frequency" }, "amount": 200 } } }
     },
     {
       "id": "unrecognised.gibberish",

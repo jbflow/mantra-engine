@@ -51,7 +51,7 @@ function matchTemplate(
     if (!slot) return undefined;
     const value = parsers[slot.type](match[i + 1], slot, context);
     if (value === undefined) return undefined;
-    values[name] = value;
+    values[(slot.field as string | undefined) ?? name] = value;
   }
 
   for (const [name, slot] of Object.entries(definition.slots ?? {})) {

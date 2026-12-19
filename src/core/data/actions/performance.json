@@ -3,14 +3,14 @@
   "actions": [
     {
       "action": "trigger_scene",
-      "templates": ["play the {scene_name} scene"],
+      "templates": ["play the {scene_name} scene", "trigger scene {scene_name}"],
       "slots": {
         "scene_name": { "type": "scene" }
       }
     },
     {
       "action": "trigger_clip",
-      "templates": ["trigger the {clip_name} clip on {track}"],
+      "templates": ["trigger the {clip_name} clip on {track}", "trigger clip {clip_name} on {track}"],
       "slots": {
         "clip_name": { "type": "text" },
         "track": { "type": "track" }

@@ -71,9 +71,31 @@ export const parameterSlot: SlotParser = (raw, _definition, context) => {
   return parameter;
 };
 
+const TIMECODE = /^\d{1,2}:\d{2}:\d{2}(?:\.\d+)?$/;
+
+/** Matches an hours:minutes:seconds position such as 0:01:02. Kept separate from text so "5 bars" is not a timecode. */
+export const timecodeSlot: SlotParser = (raw) => {
+  const value = raw.trim();
+  return TIMECODE.test(value) ? value : undefined;
+};
+
+const UNIT_ALIASES: Record<string, string> = {
+  db: "db", decibel: "db", decibels: "db",
+  hz: "hz", hertz: "hz",
+  ms: "ms", msec: "ms", msecs: "ms", millisecond: "ms", milliseconds: "ms",
+  "%": "%", percent: "%", percentage: "%",
+};
+
+/** Maps a spoken unit such as "decibels" or "percent" to the MIP unit name (db, hz, ms or %). */
+export const unitSlot: SlotParser = (raw) => {
+  return UNIT_ALIASES[raw.trim().toLowerCase()];
+};
+
 export const SLOT_PARSERS: Record<string, SlotParser> = {
   number: numberSlot,
   text: textSlot,
+  timecode: timecodeSlot,
+  unit: unitSlot,
   track: trackSlot,
   scene: sceneSlot,
   choice: choiceSlot,
