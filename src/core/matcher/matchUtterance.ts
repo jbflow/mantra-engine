@@ -59,13 +59,30 @@ function matchTemplate(
     ...(definition.fixed ?? {}),
   };
 
+  if (definition.implicit_target) {
+    if (!context.selected_track) return undefined;
+    intent.target = { track_name: context.selected_track };
+  }
+
+  const targetNames = Array.isArray(definition.target)
+    ? definition.target
+    : definition.target !== undefined ? [definition.target] : [];
+  const composite = Array.isArray(definition.target);
+  const target: Record<string, unknown> = {};
+
   for (const [name, value] of Object.entries(values)) {
-    if (name === definition.target) {
-      intent.target = value;
-    } else {
+    if (!targetNames.includes(name)) {
       intent[name] = value;
+    } else if (!composite) {
+      intent.target = value;
+    } else if (typeof value === "object" && value !== null) {
+      Object.assign(target, value);
+    } else {
+      target[name] = value;
     }
   }
+
+  if (composite) intent.target = target;
 
   return { domain: compiled.domain, intent };
 }

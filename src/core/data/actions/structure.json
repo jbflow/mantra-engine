@@ -2,6 +2,50 @@
   "domain": "structure",
   "actions": [
     {
+      "action": "mute",
+      "templates": ["mute {track}"],
+      "slots": { "track": { "type": "track" } },
+      "target": "track"
+    },
+    {
+      "action": "mute",
+      "templates": ["mute", "mute it", "mute the track", "mute this track"],
+      "implicit_target": true
+    },
+    {
+      "action": "unmute",
+      "templates": ["unmute {track}"],
+      "slots": { "track": { "type": "track" } },
+      "target": "track"
+    },
+    {
+      "action": "unmute",
+      "templates": ["unmute", "unmute it", "unmute the track", "unmute this track"],
+      "implicit_target": true
+    },
+    {
+      "action": "solo",
+      "templates": ["solo {track}"],
+      "slots": { "track": { "type": "track" } },
+      "target": "track"
+    },
+    {
+      "action": "solo",
+      "templates": ["solo", "solo it", "solo the track", "solo this track"],
+      "implicit_target": true
+    },
+    {
+      "action": "unsolo",
+      "templates": ["unsolo {track}"],
+      "slots": { "track": { "type": "track" } },
+      "target": "track"
+    },
+    {
+      "action": "unsolo",
+      "templates": ["unsolo", "unsolo it", "unsolo the track", "unsolo this track"],
+      "implicit_target": true
+    },
+    {
       "action": "create_track",
       "templates": ["create a {type} {role} track", "create a {type} track"],
       "slots": {

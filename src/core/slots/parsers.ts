@@ -63,6 +63,13 @@ export const deviceSlot: SlotParser = (raw, _definition, context) => {
   return undefined;
 };
 
+/** Matches a parameter by name on the session's devices, ignoring case. Returns the canonical name. */
+export const parameterSlot: SlotParser = (raw, _definition, context) => {
+  const wanted = raw.trim().toLowerCase();
+  const parameter = (context.parameters ?? []).find((p) => p.toLowerCase() === wanted);
+  return parameter;
+};
+
 export const SLOT_PARSERS: Record<string, SlotParser> = {
   number: numberSlot,
   text: textSlot,
@@ -70,4 +77,5 @@ export const SLOT_PARSERS: Record<string, SlotParser> = {
   scene: sceneSlot,
   choice: choiceSlot,
   device: deviceSlot,
+  parameter: parameterSlot,
 };

@@ -7,6 +7,15 @@
       "slots": {
         "scene_name": { "type": "scene" }
       }
+    },
+    {
+      "action": "trigger_clip",
+      "templates": ["trigger the {clip_name} clip on {track}"],
+      "slots": {
+        "clip_name": { "type": "text" },
+        "track": { "type": "track" }
+      },
+      "target": "track"
     }
   ]
 }

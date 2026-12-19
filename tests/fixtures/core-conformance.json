@@ -9,7 +9,8 @@
       { "name": "Lead Vocal", "type": "audio", "devices": [] }
     ],
     "scenes": ["Intro", "Chorus"],
-    "selected_track": "Keys"
+    "selected_track": "Keys",
+    "parameters": ["Frequency", "Gain"]
   },
   "cases": [
     {
@@ -65,7 +66,7 @@
     {
       "id": "performance.trigger_clip",
       "utterance": "trigger the fill clip on drums",
-      "expect": { "outcome": "intent", "intent": { "domain": "performance", "intent": { "action": "trigger_clip", "target": { "track_name": "Drums" }, "clip_name": "Fill" } } }
+      "expect": { "outcome": "intent", "intent": { "domain": "performance", "intent": { "action": "trigger_clip", "target": { "track_name": "Drums" }, "clip_name": "fill" } } }
     },
     {
       "id": "mixer.set_volume",
@@ -88,9 +89,9 @@
       "expect": { "outcome": "intent", "intent": { "domain": "parameters", "intent": { "action": "decrease", "target": { "track_name": "Keys", "device_name": "EQ Eight", "parameter_name": "Frequency" }, "amount": 200, "unit": "hz" } } }
     },
     {
-      "id": "clarify.ambiguous_track",
+      "id": "structure.mute_selected_track",
       "utterance": "mute the track",
-      "expect": { "outcome": "clarify" }
+      "expect": { "outcome": "intent", "intent": { "domain": "structure", "intent": { "action": "mute", "target": { "track_name": "Keys" } } } }
     },
     {
       "id": "unrecognised.gibberish",

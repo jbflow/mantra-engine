@@ -48,8 +48,16 @@ export function loadRegistry(
           throw new RegistryError(`${where}: slot "${name}" has unknown type "${slot.type}"`);
         }
       }
-      if (definition.target !== undefined && !slots[definition.target]) {
-        throw new RegistryError(`${where}: target "${definition.target}" is not a declared slot`);
+      const targets = definition.target === undefined
+        ? []
+        : Array.isArray(definition.target) ? definition.target : [definition.target];
+      for (const name of targets) {
+        if (!slots[name]) {
+          throw new RegistryError(`${where}: target "${name}" is not a declared slot`);
+        }
+      }
+      if (definition.implicit_target && targets.length > 0) {
+        throw new RegistryError(`${where}: implicit_target cannot be combined with a slot target`);
       }
 
       const used = new Set<string>();

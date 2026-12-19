@@ -9,6 +9,14 @@
 export interface MatchContext {
   tracks: { name: string; devices?: string[] }[];
   scenes?: string[];
+  /** Parameter names on the session's devices, used by `parameter` slots. */
+  parameters?: string[];
+  /**
+   * The track the user is working on: the host resolves this from the Live
+   * selection, falling back to the last track worked on. Used by actions with
+   * `implicit_target`.
+   */
+  selected_track?: string;
 }
 
 export interface SlotDefinition {
@@ -22,8 +30,13 @@ export interface ActionDefinition {
   slots?: Record<string, SlotDefinition>;
   /** Fixed fields copied into the intent, for example { "control": "volume" }. */
   fixed?: Record<string, unknown>;
-  /** Name of the slot whose value becomes the intent's `target`. */
-  target?: string;
+  /**
+   * Name of the slot whose value becomes the intent's `target`. A list of
+   * slot names builds one target object, for example ParametersTarget.
+   */
+  target?: string | string[];
+  /** Target the selected track from context when the phrase names no track. */
+  implicit_target?: boolean;
 }
 
 export interface DomainFile {

@@ -1,0 +1,20 @@
+{
+  "domain": "parameters",
+  "actions": [
+    {
+      "action": "decrease",
+      "templates": [
+        "decrease the {parameter_name} on {track} {device_name} by {amount} hertz",
+        "decrease the {parameter_name} on {track} {device_name} by {amount} hz"
+      ],
+      "slots": {
+        "parameter_name": { "type": "parameter" },
+        "track": { "type": "track" },
+        "device_name": { "type": "device" },
+        "amount": { "type": "number", "min": 0 }
+      },
+      "target": ["track", "device_name", "parameter_name"],
+      "fixed": { "unit": "hz" }
+    }
+  ]
+}

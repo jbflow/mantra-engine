@@ -38,7 +38,12 @@ Open the domain file in `data/actions/` and add an entry to `actions`:
 - `templates` are the phrases. Each `{name}` is a blank, and each blank must be declared in `slots`.
 - `slots` says what kind of value each blank holds. See the list below.
 - `fixed` adds values that never change for this phrase, for example `{"control": "volume"}`.
-- `target` names the slot whose value becomes the intent's `target`. Leave it out if no slot is a target.
+- `target` names the slot whose value becomes the intent's `target`. A list of slot names builds one
+  target object instead, for example `["track", "device_name", "parameter_name"]`. Leave it out if no
+  slot is a target.
+- `implicit_target: true` targets the track in `selected_track` from the context, for phrases such as
+  "mute it" or "mute the track". The core never clarifies for these. If no track is selected, the
+  phrase is unrecognised.
 
 If you add a new domain, create a new file in `data/actions/`. Every `.json` file there is loaded.
 
@@ -61,6 +66,7 @@ blank with no declared slot, or a slot no template uses.
 | `scene`  | the name of a scene in the session     | matched ignoring case      |
 | `device` | the name of a device on any track      | matched ignoring case      |
 | `choice` | one of a fixed list of words           | `options`                  |
+| `parameter` | the name of a parameter on any device | matched ignoring case      |
 
 A `track`, `scene` or `device` blank only matches names that exist in the session context. This
 means the core never guesses at a name. A `device` blank is not yet checked against the track

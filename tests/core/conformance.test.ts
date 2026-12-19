@@ -22,11 +22,7 @@ const fixture = JSON.parse(readFileSync(fixturePath, "utf-8")) as ConformanceFil
 const core = createCore(loadBundledData());
 
 // Cases the bundled templates do not cover yet. They stay listed so the gap is visible.
-const NOT_YET_COVERED = new Set([
-  "performance.trigger_clip",
-  "parameters.decrease_frequency",
-  "clarify.ambiguous_track",
-]);
+const NOT_YET_COVERED = new Set<string>();
 
 describe("core conformance fixtures", () => {
   for (const testCase of fixture.cases) {

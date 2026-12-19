@@ -166,4 +166,28 @@ describe("createCore().match", () => {
     });
     assert.deepEqual(core.match("select operator on bass", context), { outcome: "unrecognised" });
   });
+
+  it("targets the selected track only when the phrase names none", () => {
+    const core = createCore({
+      files: [
+        {
+          domain: "structure",
+          actions: [
+            { action: "mute", templates: ["mute {track}"], slots: { track: { type: "track" } }, target: "track" },
+            { action: "mute", templates: ["mute it"], implicit_target: true },
+          ],
+        },
+      ],
+    });
+    const selected = { ...context, selected_track: "Lead Vocal" };
+    assert.deepEqual(core.match("mute it", selected), {
+      outcome: "intent",
+      intent: { domain: "structure", intent: { action: "mute", target: { track_name: "Lead Vocal" } } },
+    });
+    assert.deepEqual(core.match("mute it", context), { outcome: "unrecognised" });
+    assert.deepEqual(core.match("mute bass", selected), {
+      outcome: "intent",
+      intent: { domain: "structure", intent: { action: "mute", target: { track_name: "Bass" } } },
+    });
+  });
 });
