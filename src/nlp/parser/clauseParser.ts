@@ -31,9 +31,6 @@ export const parseClause = (
   if (/^(?:create|add|new|select|arm|disarm|mute|unmute|un-mute|solo|unsolo|un-solo|rename|name|delete|remove|duplicate|load|insert)\b/i.test(clause.normalized)) return null;
   return parseTransport(clause) ||
   parseHarmony(clause, context, previousTarget) ||
-  parseParameterSeries(clause, "pitch", context, previousTarget) ||
-  parseParameterSeries(clause, "duration", context, previousTarget) ||
-  parseParameterSeries(clause, "dynamics", context, previousTarget) ||
   parseParameterSeries(clause, "articulation", context, previousTarget) ||
   parseParameterSeries(clause, "instrumentation", context, previousTarget) ||
   parseParameterSeries(clause, "time_point", context, previousTarget) ||

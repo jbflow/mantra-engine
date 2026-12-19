@@ -78,13 +78,13 @@ test("preserves optional structure and analysis fields", () => {
 });
 
 test("preserves series values and nested note edit operations", () => {
-  assert.deepEqual(parseTextToIntents("set pitch series to 60, 62, 64").intents[0], {
-    domain: "pitch",
-    intent: { action: "set_series", series: [60, 62, 64] }
+  assert.deepEqual(parseTextToIntents("set time point series to 1, 2, 4").intents[0], {
+    domain: "time_point",
+    intent: { action: "set_series", series: [1, 2, 4] }
   });
 
-  assert.deepEqual(parseTextToIntents("transform pitch series rotate by 2").intents[0], {
-    domain: "pitch",
+  assert.deepEqual(parseTextToIntents("transform time point series rotate by 2").intents[0], {
+    domain: "time_point",
     intent: { action: "transform_series", operation: "rotate", amount: 2 }
   });
 
@@ -138,8 +138,8 @@ test("resolves device objects separately from track destinations", () => {
 });
 
 test("keeps source and destination values distinct from targets", () => {
-  assert.deepEqual(parseTextToIntents("map pitch from bass to lead").intents, [{
-    domain: "pitch", intent: { action: "map", source: "bass", destination: "lead" }
+  assert.deepEqual(parseTextToIntents("map time point from bass to lead").intents, [{
+    domain: "time_point", intent: { action: "map", source: "bass", destination: "lead" }
   }]);
   assert.deepEqual(parseTextToIntents("remove note Bb4 from piano").intents, [{
     domain: "music",
@@ -154,8 +154,8 @@ test("keeps source and destination values distinct from targets", () => {
       unit: "ms"
     }
   }]);
-  assert.deepEqual(parseTextToIntents("set pitch series to 60, 62 on drums").intents, [{
-    domain: "pitch", intent: { action: "set_series", series: [60, 62], target: { role: "drums" } }
+  assert.deepEqual(parseTextToIntents("set time point series to 1, 2 on drums").intents, [{
+    domain: "time_point", intent: { action: "set_series", series: [1, 2], target: { role: "drums" } }
   }]);
   assert.deepEqual(parseTextToIntents("set chord Cmaj7 on drums").intents, [{
     domain: "harmony", intent: { action: "set_chord", chord: "Cmaj7", target: { role: "drums" } }
