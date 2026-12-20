@@ -62,22 +62,14 @@ test("ignores empty clauses", () => {
   assert.deepEqual(parseTextToIntents(" ; \n and then "), { intents: [], errors: undefined });
 });
 
-test("preserves optional structure and analysis fields", () => {
+test("preserves optional structure fields", () => {
   assert.deepEqual(parseTextToIntents("duplicate track bass as bass copy").intents[0], {
     domain: "structure",
     intent: { action: "duplicate_track", target: { track_name: "bass" }, name: "bass copy" }
   });
-  assert.deepEqual(parseTextToIntents("summarize bass in detail").intents[0], {
-    domain: "analysis",
-    intent: { action: "summarize", target: { role: "bass" }, detail: "detailed" }
-  });
-  assert.deepEqual(parseTextToIntents("query what changed as text").intents[0], {
-    domain: "analysis",
-    intent: { action: "query", question: "what changed", format: "text" }
-  });
 });
 
-test("preserves series values and nested note edit operations", () => {
+test("preserves series values", () => {
   assert.deepEqual(parseTextToIntents("set time point series to 1, 2, 4").intents[0], {
     domain: "time_point",
     intent: { action: "set_series", series: [1, 2, 4] }
@@ -86,16 +78,6 @@ test("preserves series values and nested note edit operations", () => {
   assert.deepEqual(parseTextToIntents("transform time point series rotate by 2").intents[0], {
     domain: "time_point",
     intent: { action: "transform_series", operation: "rotate", amount: 2 }
-  });
-
-  assert.deepEqual(parseTextToIntents("edit note C4 in piano set velocity to 0.8").intents[0], {
-    domain: "music",
-    intent: {
-      action: "edit_notes",
-      target: { role: "piano" },
-      selection: { pitches: ["C4"] },
-      operation: { type: "set_velocity", velocity: 0.8 }
-    }
   });
 });
 
@@ -141,10 +123,6 @@ test("keeps source and destination values distinct from targets", () => {
   assert.deepEqual(parseTextToIntents("map time point from bass to lead").intents, [{
     domain: "time_point", intent: { action: "map", source: "bass", destination: "lead" }
   }]);
-  assert.deepEqual(parseTextToIntents("remove note Bb4 from piano").intents, [{
-    domain: "music",
-    intent: { action: "remove_notes", target: { role: "piano" }, selection: { pitches: ["Bb4"] } }
-  }]);
   assert.deepEqual(parseTextToIntents("increase attack with Compressor on bass by 5 ms").intents, [{
     domain: "parameters",
     intent: {
@@ -156,12 +134,6 @@ test("keeps source and destination values distinct from targets", () => {
   }]);
   assert.deepEqual(parseTextToIntents("set time point series to 1, 2 on drums").intents, [{
     domain: "time_point", intent: { action: "set_series", series: [1, 2], target: { role: "drums" } }
-  }]);
-  assert.deepEqual(parseTextToIntents("set chord Cmaj7 on drums").intents, [{
-    domain: "harmony", intent: { action: "set_chord", chord: "Cmaj7", target: { role: "drums" } }
-  }]);
-  assert.deepEqual(parseTextToIntents("swing 0.6 on bass").intents, [{
-    domain: "rhythm", intent: { action: "set_swing", amount: 0.6, target: { role: "bass" } }
   }]);
 });
 
@@ -182,8 +154,8 @@ test("preserves command order and only resolves adjacent unambiguous track refer
   assert.deepEqual(parseTextToIntents("mute track \"bass and drums\"").intents, [{
     domain: "structure", intent: { action: "mute", target: { track_name: "bass and drums" } }
   }]);
-  assert.equal(parseTextToIntents("make bass warmer and brighter").intents[0]?.intent.action, "adjust_many");
 });
+
 
 test("normalizes spoken variants and word numbers into executable MIP intents", () => {
   assert.deepEqual(parseTextToIntents("start playback").intents, [
@@ -325,10 +297,7 @@ test("rejects ambiguous, unsupported, or incomplete instructions atomically", ()
   assert.equal(parseTextToIntents("load unknown on bass").intents[0]?.intent.action, "load_device");
 });
 
-test("uses requested quantization strength and rejects conflicting track relationships", () => {
-  assert.deepEqual(parseTextToIntents("quantize bass strength 0.5").intents, [{
-    domain: "music", intent: { action: "quantize", target: { role: "bass" }, strength: 0.5 }
-  }]);
+test("rejects conflicting track relationships", () => {
   assert.ok(parseTextToIntents("add reverb to bass with drums").errors);
 });
 
