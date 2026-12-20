@@ -122,13 +122,10 @@ test("retains conservative musical corrections and protects names and non-Englis
     ["move the notes in the piano role", "move the notes in the piano roll"],
     ["create a mid ee track", "create a MIDI track"],
     ["create a mini track", "create a MIDI track"],
-    ["change the cord progression on the piano", "change the chord progression on the piano"],
     ["transpose the bass guitar by two semi tones", "transpose the bass guitar by two semitones"],
-    ["quant eyes the midi clips", "quantize the midi clips"],
     ["humanise the midi notes", "humanize the midi notes"],
     ["mute the high hat", "mute the hihat"],
     ["metro gnome on", "metronome on"],
-    ["cord progression C G Am F", "chord progression C G Am F"],
   ]) assert.equal(normalizeSpeechTranscript(input), expected);
   for (const input of [
     "I bought a high hat", "the sign wave was on the beach", "change the sign on the road",

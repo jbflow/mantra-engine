@@ -50,14 +50,10 @@ export function normalizeSpeechTranscript(text: string): string {
   let corrected = text;
   const checks: Array<(intent: ReturnType<typeof parseTextToIntents>['intents'][number]) => boolean> = [];
 
-  if (/^quant(?:\s+eyes|ise)\b/i.test(corrected)) {
-    corrected = corrected.replace(/^quant(?:\s+eyes|ise)\b/i, 'quantize');
-    checks.push(({ domain, intent }) => domain === 'music' && intent.action === 'quantize');
-  }
-  if (/^(?:mute|unmute|solo|unsolo|arm|disarm|quantize)\s+(?:the\s+)?(?:high|hi)[ -]hat(?:\s+track)?[.!?]?\s*$/i.test(corrected)) {
+  if (/^(?:mute|unmute|solo|unsolo|arm|disarm)\s+(?:the\s+)?(?:high|hi)[ -]hat(?:\s+track)?[.!?]?\s*$/i.test(corrected)) {
     corrected = corrected.replace(/\b(?:high|hi)[ -]hat\b/i, 'hihat');
     checks.push(({ domain, intent }) =>
-      (domain === 'structure' || domain === 'music') &&
+      domain === 'structure' &&
       'target' in intent && intent.target?.role === 'hihat',
     );
   }
@@ -66,10 +62,6 @@ export function normalizeSpeechTranscript(text: string): string {
     checks.push(({ domain, intent }) =>
       domain === 'transport' && (intent.action === 'metronome_on' || intent.action === 'metronome_off'),
     );
-  }
-  if (/^cord\s+progression\s+/i.test(corrected)) {
-    corrected = corrected.replace(/^cord\b/i, 'chord');
-    checks.push(({ domain, intent }) => domain === 'harmony' && intent.action === 'set_chord_progression');
   }
 
   if (checks.length) {

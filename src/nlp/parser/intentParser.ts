@@ -141,14 +141,9 @@ export const parseTextToIntents = (
 export const supportedDomains: Domain[] = [
   "transport",
   "structure",
-  "music",
-  "harmony",
-  "rhythm",
   "performance",
-  "analysis",
   "articulation",
   "instrumentation",
   "time_point",
-  "timbre",
   "parameters"
 ];
