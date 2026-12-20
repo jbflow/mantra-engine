@@ -1,0 +1,100 @@
+{
+  "domain": "mixer",
+  "actions": [
+    {
+      "action": "set",
+      "templates": ["set {track} volume to {display_value}", "set the volume on {track} to {display_value}"],
+      "slots": {
+        "track": { "type": "track" },
+        "display_value": { "type": "number" }
+      },
+      "target": "track",
+      "fixed": { "control": "volume" }
+    },
+    {
+      "action": "set",
+      "templates": ["set {track} pan to {display_value}", "set the pan on {track} to {display_value}"],
+      "slots": {
+        "track": { "type": "track" },
+        "display_value": { "type": "number" }
+      },
+      "target": "track",
+      "fixed": { "control": "pan" }
+    },
+    {
+      "action": "decrease",
+      "templates": ["decrease {track} volume by {amount}", "decrease the volume on {track} by {amount}", "decrease the volume on {track} by {amount} {unit}"],
+      "slots": {
+        "track": { "type": "track" },
+        "amount": { "type": "number", "min": 0 },
+        "unit": { "type": "unit" }
+      },
+      "target": "track",
+      "fixed": { "control": "volume" }
+    },
+    {
+      "action": "decrease",
+      "templates": ["pan {track} left by {amount}", "decrease the pan on {track} by {amount}"],
+      "slots": {
+        "track": { "type": "track" },
+        "amount": { "type": "number", "min": 0 }
+      },
+      "target": "track",
+      "fixed": { "control": "pan" }
+    },
+    {
+      "action": "increase",
+      "templates": ["increase {track} volume by {amount}", "increase the volume on {track} by {amount}", "increase the volume on {track} by {amount} {unit}"],
+      "slots": {
+        "track": { "type": "track" },
+        "amount": { "type": "number", "min": 0 },
+        "unit": { "type": "unit" }
+      },
+      "target": "track",
+      "fixed": { "control": "volume" }
+    },
+    {
+      "action": "increase",
+      "templates": ["pan {track} right by {amount}", "increase the pan on {track} by {amount}"],
+      "slots": {
+        "track": { "type": "track" },
+        "amount": { "type": "number", "min": 0 }
+      },
+      "target": "track",
+      "fixed": { "control": "pan" }
+    },
+    {
+      "action": "set",
+      "templates": ["set send {send_name} on {track} to {display_value}", "set the send {send_name} on {track} to {display_value}"],
+      "slots": {
+        "send_name": { "type": "text" },
+        "track": { "type": "track" },
+        "display_value": { "type": "number" }
+      },
+      "target": "track",
+      "fixed": { "control": "send" }
+    },
+    {
+      "action": "decrease",
+      "templates": ["decrease send {send_name} on {track} by {amount}", "decrease the send {send_name} on {track} by {amount}"],
+      "slots": {
+        "send_name": { "type": "text" },
+        "track": { "type": "track" },
+        "amount": { "type": "number", "min": 0 }
+      },
+      "target": "track",
+      "fixed": { "control": "send" }
+    },
+    {
+      "action": "increase",
+      "templates": ["increase send {send_name} on {track} by {amount}", "increase the send {send_name} on {track} by {amount}"],
+      "slots": {
+        "send_name": { "type": "text" },
+        "track": { "type": "track" },
+        "amount": { "type": "number", "min": 0 }
+      },
+      "target": "track",
+      "fixed": { "control": "send" }
+    }
+  ]
+}

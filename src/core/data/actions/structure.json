@@ -1,0 +1,233 @@
+{
+  "domain": "structure",
+  "actions": [
+    {
+      "action": "mute",
+      "templates": ["mute[ {track}]", "mute it", "mute the track", "mute this track"],
+      "slots": { "track": { "type": "track", "default": "selected_track" } },
+      "target": "track",
+      "implicit_target": true
+    },
+    {
+      "action": "unmute",
+      "templates": ["unmute[ {track}]", "unmute it", "unmute the track", "unmute this track"],
+      "slots": { "track": { "type": "track", "default": "selected_track" } },
+      "target": "track",
+      "implicit_target": true
+    },
+    {
+      "action": "solo",
+      "templates": ["solo[ {track}]", "solo it", "solo the track", "solo this track"],
+      "slots": { "track": { "type": "track", "default": "selected_track" } },
+      "target": "track",
+      "implicit_target": true
+    },
+    {
+      "action": "unsolo",
+      "templates": ["unsolo[ {track}]", "unsolo it", "unsolo the track", "unsolo this track"],
+      "slots": { "track": { "type": "track", "default": "selected_track" } },
+      "target": "track",
+      "implicit_target": true
+    },
+    {
+      "action": "arm_track",
+      "templates": ["arm[ {track}]", "arm it", "arm the track", "arm this track"],
+      "slots": { "track": { "type": "track", "default": "selected_track" } },
+      "target": "track",
+      "implicit_target": true
+    },
+    {
+      "action": "disarm_track",
+      "templates": ["disarm[ {track}]", "disarm it", "disarm the track", "disarm this track"],
+      "slots": { "track": { "type": "track", "default": "selected_track" } },
+      "target": "track",
+      "implicit_target": true
+    },
+    {
+      "action": "toggle",
+      "templates": ["toggle {property}[ {track}]", "flip {property}[ {track}]"],
+      "slots": {
+        "property": { "type": "choice", "options": ["mute", "solo", "arm"] },
+        "track": { "type": "track", "default": "selected_track" }
+      },
+      "target": "track",
+      "implicit_target": true,
+      "toggle": {
+        "from": "property",
+        "pairs": {
+          "mute": { "on": "mute", "off": "unmute" },
+          "solo": { "on": "solo", "off": "unsolo" },
+          "arm": { "on": "arm_track", "off": "disarm_track" }
+        }
+      }
+    },
+    {
+      "action": "select_track",
+      "templates": ["select {track}"],
+      "slots": { "track": { "type": "track" } },
+      "target": "track"
+    },
+    {
+      "action": "create_track",
+      "templates": ["create a {type} {role} track", "create a {type} track"],
+      "slots": {
+        "type": { "type": "choice", "options": ["audio", "midi", "return"] },
+        "role": { "type": "text" }
+      }
+    },
+    {
+      "action": "select_device",
+      "templates": ["select {device_name} on {track}"],
+      "slots": {
+        "device_name": { "type": "device", "on": "track" },
+        "track": { "type": "track" }
+      },
+      "target": "track"
+    },
+    {
+      "action": "rename_device",
+      "templates": ["rename {device_name} on {track} to {name}"],
+      "slots": {
+        "device_name": { "type": "device", "on": "track" },
+        "track": { "type": "track" },
+        "name": { "type": "text" }
+      },
+      "target": "track"
+    },
+    {
+      "action": "delete_device",
+      "templates": ["delete {device_name} from {track}"],
+      "slots": {
+        "device_name": { "type": "device", "on": "track" },
+        "track": { "type": "track" }
+      },
+      "target": "track"
+    },
+    {
+      "action": "rename_track",
+      "templates": ["rename track {track} to {name}"],
+      "slots": {
+        "track": { "type": "track" },
+        "name": { "type": "text" }
+      },
+      "target": "track"
+    },
+    {
+      "action": "duplicate_track",
+      "templates": ["duplicate track {track} as {name}"],
+      "slots": {
+        "track": { "type": "track" },
+        "name": { "type": "text" }
+      },
+      "target": "track"
+    },
+    {
+      "action": "remove_track",
+      "templates": ["delete the {track} track", "remove track {track}"],
+      "slots": {
+        "track": { "type": "track" }
+      },
+      "target": "track"
+    },
+    {
+      "action": "rename_scene",
+      "templates": ["rename scene {scene_name} to {name}", "rename the scene {scene_name} to {name}"],
+      "slots": {
+        "scene_name": { "type": "text" },
+        "name": { "type": "text" }
+      },
+      "target": ["scene_name"]
+    },
+    {
+      "action": "select_scene",
+      "templates": ["select scene {scene_name}", "select the scene {scene_name}"],
+      "slots": {
+        "scene_name": { "type": "text" }
+      },
+      "target": ["scene_name"]
+    },
+    {
+      "action": "delete_scene",
+      "templates": ["delete scene {scene_name}", "delete the scene {scene_name}", "remove scene {scene_name}"],
+      "slots": {
+        "scene_name": { "type": "text" }
+      },
+      "target": ["scene_name"]
+    },
+    {
+      "action": "duplicate_scene",
+      "templates": ["duplicate scene {scene_name}", "duplicate the scene {scene_name}"],
+      "slots": {
+        "scene_name": { "type": "text" }
+      },
+      "target": ["scene_name"]
+    },
+    {
+      "action": "rename_clip",
+      "templates": ["rename clip {clip_name} on {track} to {name}"],
+      "slots": {
+        "clip_name": { "type": "text" },
+        "track": { "type": "track" },
+        "name": { "type": "text" }
+      },
+      "target": ["track", "clip_name"]
+    },
+    {
+      "action": "select_clip",
+      "templates": ["select clip {clip_name} on {track}"],
+      "slots": {
+        "clip_name": { "type": "text" },
+        "track": { "type": "track" }
+      },
+      "target": ["track", "clip_name"]
+    },
+    {
+      "action": "delete_clip",
+      "templates": ["delete clip {clip_name} on {track}", "remove clip {clip_name} on {track}"],
+      "slots": {
+        "clip_name": { "type": "text" },
+        "track": { "type": "track" }
+      },
+      "target": ["track", "clip_name"]
+    },
+    {
+      "action": "duplicate_clip",
+      "templates": ["duplicate clip {clip_name} on {track}"],
+      "slots": {
+        "clip_name": { "type": "text" },
+        "track": { "type": "track" }
+      },
+      "target": ["track", "clip_name"]
+    },
+    {
+      "action": "load_device",
+      "templates": ["load instrument {device} on {track}"],
+      "slots": {
+        "device": { "type": "text" },
+        "track": { "type": "track" }
+      },
+      "target": "track",
+      "fixed": { "kind": "instrument" }
+    },
+    {
+      "action": "load_device",
+      "templates": ["load effect {device} on {track}"],
+      "slots": {
+        "device": { "type": "text" },
+        "track": { "type": "track" }
+      },
+      "target": "track",
+      "fixed": { "kind": "effect" }
+    },
+    {
+      "action": "load_device",
+      "templates": ["load {device} on {track}"],
+      "slots": {
+        "device": { "type": "text" },
+        "track": { "type": "track" }
+      },
+      "target": "track",
+      "derive": { "kind": { "from": "device", "rule": "role_kind" } }
+    }
+  ]
+}

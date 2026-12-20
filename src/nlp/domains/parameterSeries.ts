@@ -10,9 +10,6 @@ const parseParameterValue = (raw: string): ParameterValue => {
 };
 
 type ParameterSeriesDomain =
-  | "pitch"
-  | "duration"
-  | "dynamics"
   | "articulation"
   | "instrumentation"
   | "time_point";

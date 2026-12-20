@@ -1,0 +1,55 @@
+{
+  "domain": "parameters",
+  "actions": [
+    {
+      "action": "increase",
+      "templates": [
+        "increase the {parameter_name} on {track} {device_name} by {amount} {unit}",
+        "raise the {parameter_name} on {track} {device_name} by {amount} {unit}",
+        "turn up the {parameter_name} on {track} {device_name} by {amount} {unit}",
+        "increase the {parameter_name} on {track} {device_name} by {amount}"
+      ],
+      "slots": {
+        "parameter_name": { "type": "parameter" },
+        "track": { "type": "track" },
+        "device_name": { "type": "device" },
+        "amount": { "type": "number", "min": 0 },
+        "unit": { "type": "unit" }
+      },
+      "target": ["track", "device_name", "parameter_name"]
+    },
+    {
+      "action": "decrease",
+      "templates": [
+        "decrease the {parameter_name} on {track} {device_name} by {amount} {unit}",
+        "lower the {parameter_name} on {track} {device_name} by {amount} {unit}",
+        "reduce the {parameter_name} on {track} {device_name} by {amount} {unit}",
+        "turn down the {parameter_name} on {track} {device_name} by {amount} {unit}",
+        "decrease the {parameter_name} on {track} {device_name} by {amount}"
+      ],
+      "slots": {
+        "parameter_name": { "type": "parameter" },
+        "track": { "type": "track" },
+        "device_name": { "type": "device" },
+        "amount": { "type": "number", "min": 0 },
+        "unit": { "type": "unit" }
+      },
+      "target": ["track", "device_name", "parameter_name"]
+    },
+    {
+      "action": "set",
+      "templates": [
+        "set the {parameter_name} on {track} {device_name} to {amount} {unit}",
+        "set the {parameter_name} on {track} {device_name} to {amount}"
+      ],
+      "slots": {
+        "parameter_name": { "type": "parameter" },
+        "track": { "type": "track" },
+        "device_name": { "type": "device" },
+        "amount": { "type": "number" },
+        "unit": { "type": "unit" }
+      },
+      "target": ["track", "device_name", "parameter_name"]
+    }
+  ]
+}

@@ -17,8 +17,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "prepare": "npm run build",
-    "test": "node --import tsx --test tests/*.test.ts",
-    "test:coverage": "node --import tsx --experimental-test-coverage --test tests/*.test.ts"
+    "test": "node --import tsx --test 'tests/**/*.test.ts'",
+    "test:coverage": "node --import tsx --experimental-test-coverage --test 'tests/**/*.test.ts'"
   },
   "dependencies": {
     "musical-intent-protocol": "git+https://github.com/jbflow/musical-intent-protocol.git#2028316d1dbb4ca4bd9a515eee29e6fb5ba7d90e"
