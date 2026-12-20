@@ -1,0 +1,60 @@
+{
+  "description": "Hand-labelled recognition cases for session-state rescoring. primary is the recogniser's top result, alternatives are its other candidates, expected is the intended transcript (null means nothing should execute).",
+  "session": {
+    "session_id": "s",
+    "visible_track_ids": ["bass", "drums", "lead"],
+    "entities": [
+      { "id": "bass", "type": "track", "name": "Bass", "parent_id": "s", "index": 0 },
+      { "id": "drums", "type": "track", "name": "Drums", "parent_id": "s", "index": 1 },
+      { "id": "lead", "type": "track", "name": "Lead", "parent_id": "s", "index": 2 },
+      { "id": "filter", "type": "device", "name": "Auto Filter", "parent_id": "bass", "index": 0 },
+      { "id": "cutoff", "type": "parameter", "name": "Frequency", "parent_id": "filter", "index": 0 },
+      { "id": "verse-slot", "type": "clip_slot", "name": "Slot", "parent_id": "bass", "index": 0 },
+      { "id": "verse-clip", "type": "clip", "name": "Verse", "parent_id": "verse-slot", "index": 0 },
+      { "id": "chorus", "type": "scene", "name": "Chorus", "parent_id": "s", "index": 0 },
+      { "id": "drop", "type": "cue_point", "name": "Drop", "parent_id": "s", "index": 0 }
+    ],
+    "tracks": [
+      { "index": 0, "name": "Bass", "devices": ["Auto Filter"], "clips": ["Verse"] },
+      { "index": 1, "name": "Drums", "devices": [], "clips": [] },
+      { "index": 2, "name": "Lead", "devices": [], "clips": [] }
+    ],
+    "scenes": [{ "index": 0, "name": "Chorus" }],
+    "selected_track_id": "bass",
+    "selected_device_id": "filter"
+  },
+  "cases": [
+    { "primary": "mute the base", "alternatives": ["mute the bass"], "expected": "mute the bass" },
+    { "primary": "mute the drumb", "alternatives": ["mute the drums"], "expected": "mute the drums" },
+    { "primary": "solo the leed", "alternatives": ["solo the lead"], "expected": "solo the lead" },
+    { "primary": "arm the base", "alternatives": ["arm the bass"], "expected": "arm the bass" },
+    { "primary": "unmute the drum", "alternatives": ["unmute the drums"], "expected": "unmute the drums" },
+    { "primary": "mute the drums", "alternatives": ["mute the drum"], "expected": "mute the drums" },
+    { "primary": "mute the bass", "alternatives": ["mute the basin"], "expected": "mute the bass" },
+    { "primary": "mute the bass", "alternatives": ["mute the bus"], "expected": "mute the bass" },
+    { "primary": "solo the lead", "alternatives": ["solo the lean"], "expected": "solo the lead" },
+    { "primary": "mute the base", "alternatives": [], "expected": "mute the bass" },
+    { "primary": "select device auto filler on bass", "alternatives": ["select device auto filter on bass"], "expected": "select device auto filter on bass" },
+    { "primary": "increase frequenzy", "alternatives": ["increase frequency"], "expected": "increase frequency" },
+    { "primary": "increase cutoff", "alternatives": ["decrease cutoff"], "expected": "increase cutoff" },
+    { "primary": "mute bass", "alternatives": ["solo bass"], "expected": "mute bass" },
+    { "primary": "trigger clip verze on bass", "alternatives": ["trigger clip verse on bass"], "expected": "trigger clip verse on bass" },
+    { "primary": "trigger clip verse on base", "alternatives": ["trigger clip verse on bass"], "expected": "trigger clip verse on bass" },
+    { "primary": "trigger scene choruz", "alternatives": ["trigger scene chorus"], "expected": "trigger scene chorus" },
+    { "primary": "trigger scene chorus", "alternatives": ["trigger scene chorust"], "expected": "trigger scene chorus" },
+    { "primary": "set tempo to 120", "alternatives": ["set tempo to 130"], "expected": "set tempo to 120" },
+    { "primary": "set tempo to one hundred", "alternatives": ["set tempo to two hundred"], "expected": "set tempo to one hundred" },
+    { "primary": "plae", "alternatives": ["play"], "expected": "play" },
+    { "primary": "stop", "alternatives": ["top"], "expected": "stop" },
+    { "primary": "create midi bass track", "alternatives": ["create midi base track"], "expected": "create midi bass track" },
+    { "primary": "load reverb on bass", "alternatives": ["load reverb on base"], "expected": "load reverb on bass" },
+    { "primary": "add reverb to lead", "alternatives": ["add reverb to lee"], "expected": "add reverb to lead" },
+    { "primary": "unrecognizable words", "alternatives": ["more gibberish"], "expected": null },
+    { "primary": "unrecognizable words", "alternatives": ["play"], "expected": null },
+    { "primary": "I bought a high hat", "alternatives": ["mute the hi hat"], "expected": null },
+    { "primary": "move the notes in the piano role", "alternatives": ["move the notes in the piano roll"], "expected": null },
+    { "primary": "play", "alternatives": ["stop"], "expected": "play" },
+    { "primary": "arm bass", "alternatives": ["arm base"], "expected": "arm bass" },
+    { "primary": "mute the drums and solo the lead", "alternatives": ["mute the drum and solo the lead"], "expected": "mute the drums and solo the lead" }
+  ]
+}

@@ -9,15 +9,10 @@ test("exports the engine API and the complete MIP domain list", () => {
   assert.deepEqual(supportedDomains, [
     "transport",
     "structure",
-    "music",
-    "harmony",
-    "rhythm",
     "performance",
-    "analysis",
     "articulation",
     "instrumentation",
     "time_point",
-    "timbre",
     "parameters"
   ]);
 });

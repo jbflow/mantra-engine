@@ -16,6 +16,7 @@ export const toMatchContext = (snapshot: MusicalContextSnapshot, selectedTrack?:
     arm: track.arm,
   })),
   scenes: (snapshot.scenes ?? []).map((scene) => scene.name),
+  cue_points: snapshot.entities.filter((entity) => entity.type === "cue_point").map((entity) => entity.name),
   parameters: snapshot.entities.filter((entity) => entity.type === "parameter").map((entity) => entity.name),
   selected_track: selectedTrack,
 });
