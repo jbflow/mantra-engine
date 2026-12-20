@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { MantraEngine, type RecognitionInput } from "../src/index.js";
+import { toMatchContext } from "../src/client/coreParse.js";
 import { normalizeSpeechTranscript } from "../src/nlp/recognition/musicalNormalization.js";
 
 const state = {
@@ -141,4 +144,34 @@ test("retains conservative musical corrections and protects names and non-Englis
   assert.deepEqual(miniTrack.intents, [{
     domain: "structure", intent: { action: "create_track", type: "midi" },
   }]);
+});
+
+test("passes cue points to the core as their own list, separate from scenes", () => {
+  const context = toMatchContext({ ...state, entities: [...state.entities,
+    { id: "drop", type: "cue_point" as const, name: "Drop", parent_id: "s", index: 0 }] });
+  assert.deepEqual(context.cue_points, ["Drop"]);
+  assert.deepEqual(context.scenes, ["Chorus"]);
+});
+
+test("session-state rescoring executes no more wrong intents than the primary transcript alone", () => {
+  const fixture = JSON.parse(readFileSync(fileURLToPath(new URL("./fixtures/rescoring-labelled.json", import.meta.url)), "utf-8")) as {
+    session: Parameters<MantraEngine["syncLiveState"]>[0];
+    cases: { primary: string; alternatives: string[]; expected: string | null }[];
+  };
+  const engine = new MantraEngine();
+  engine.syncLiveState(fixture.session);
+  const isWrong = (result: ReturnType<MantraEngine["parseRecognition"]>, expected: string | null) =>
+    expected === null ? result.intents.length > 0 : JSON.stringify(result.intents) !== JSON.stringify(engine.parseText(expected).intents);
+  const wrong = { baseline: [] as string[], rescored: [] as string[] };
+  const correct = { baseline: 0, rescored: 0 };
+  for (const testCase of fixture.cases) {
+    const baseline = engine.parseRecognition(recognition(testCase.primary));
+    const rescored = engine.parseRecognition(recognition(testCase.primary, testCase.alternatives));
+    if (isWrong(baseline, testCase.expected)) wrong.baseline.push(testCase.primary);
+    if (isWrong(rescored, testCase.expected)) wrong.rescored.push(testCase.primary);
+    if (testCase.expected !== null && !isWrong(baseline, testCase.expected)) correct.baseline++;
+    if (testCase.expected !== null && !isWrong(rescored, testCase.expected)) correct.rescored++;
+  }
+  assert.ok(wrong.rescored.length <= wrong.baseline.length, `rescored wrong: ${wrong.rescored.join(", ")}`);
+  assert.ok(correct.rescored >= correct.baseline, `correct: baseline ${correct.baseline}, rescored ${correct.rescored}`);
 });

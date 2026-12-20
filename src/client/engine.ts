@@ -233,6 +233,11 @@ export class MantraEngine {
           current = snapshot.entities.find((candidate) => candidate.id === current?.parent_id);
         }
       }
+      for (const entity of snapshot.entities) {
+        if (entity.type !== "scene" && entity.type !== "cue_point") continue;
+        const name = normalize(entity.name).replace(/[^a-z0-9]+/g, " ").trim();
+        if (name.length >= 3 && words.includes(` ${name} `)) names.add(entity.id);
+      }
       return resolved.length * 2 + names.size;
     });
   }
