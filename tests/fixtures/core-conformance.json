@@ -129,6 +129,16 @@
       "expect": { "outcome": "intent", "intent": { "domain": "mixer", "intent": { "action": "decrease", "target": { "track_name": "Bass" }, "control": "volume", "amount": 2 } } }
     },
     {
+      "id": "mixer.increase_send",
+      "utterance": "increase send A on Keys by 2",
+      "expect": { "outcome": "intent", "intent": { "domain": "mixer", "intent": { "action": "increase", "target": { "track_name": "Keys" }, "control": "send", "send_name": "A", "amount": 2 } } }
+    },
+    {
+      "id": "mixer.set_send",
+      "utterance": "set the send B on Bass to 3",
+      "expect": { "outcome": "intent", "intent": { "domain": "mixer", "intent": { "action": "set", "target": { "track_name": "Bass" }, "control": "send", "send_name": "B", "display_value": 3 } } }
+    },
+    {
       "id": "mixer.decrease_pan",
       "utterance": "pan lead vocal left by 10",
       "expect": { "outcome": "intent", "intent": { "domain": "mixer", "intent": { "action": "decrease", "target": { "track_name": "Lead Vocal" }, "control": "pan", "amount": 10 } } }
@@ -137,6 +147,11 @@
       "id": "mixer.increase_pan_on_track_without_device",
       "utterance": "increase the pan on Keys by 10",
       "expect": { "outcome": "intent", "intent": { "domain": "mixer", "intent": { "action": "increase", "target": { "track_name": "Keys" }, "control": "pan", "amount": 10 } } }
+    },
+    {
+      "id": "mixer.increase_pan_right",
+      "utterance": "pan lead vocal right by 10",
+      "expect": { "outcome": "intent", "intent": { "domain": "mixer", "intent": { "action": "increase", "target": { "track_name": "Lead Vocal" }, "control": "pan", "amount": 10 } } }
     },
     {
       "id": "mixer.set_pan_on_track_without_device",

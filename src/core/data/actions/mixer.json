@@ -55,13 +55,46 @@
     },
     {
       "action": "increase",
-      "templates": ["increase the pan on {track} by {amount}"],
+      "templates": ["pan {track} right by {amount}", "increase the pan on {track} by {amount}"],
       "slots": {
         "track": { "type": "track" },
         "amount": { "type": "number", "min": 0 }
       },
       "target": "track",
       "fixed": { "control": "pan" }
+    },
+    {
+      "action": "set",
+      "templates": ["set send {send_name} on {track} to {display_value}", "set the send {send_name} on {track} to {display_value}"],
+      "slots": {
+        "send_name": { "type": "text" },
+        "track": { "type": "track" },
+        "display_value": { "type": "number" }
+      },
+      "target": "track",
+      "fixed": { "control": "send" }
+    },
+    {
+      "action": "decrease",
+      "templates": ["decrease send {send_name} on {track} by {amount}", "decrease the send {send_name} on {track} by {amount}"],
+      "slots": {
+        "send_name": { "type": "text" },
+        "track": { "type": "track" },
+        "amount": { "type": "number", "min": 0 }
+      },
+      "target": "track",
+      "fixed": { "control": "send" }
+    },
+    {
+      "action": "increase",
+      "templates": ["increase send {send_name} on {track} by {amount}", "increase the send {send_name} on {track} by {amount}"],
+      "slots": {
+        "send_name": { "type": "text" },
+        "track": { "type": "track" },
+        "amount": { "type": "number", "min": 0 }
+      },
+      "target": "track",
+      "fixed": { "control": "send" }
     }
   ]
 }
