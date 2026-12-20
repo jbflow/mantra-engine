@@ -153,6 +153,22 @@ test("passes cue points to the core as their own list, separate from scenes", ()
   assert.deepEqual(context.scenes, ["Chorus"]);
 });
 
+test("rescoring corrects a mis-heard name that matches a session track", () => {
+  const engine = new MantraEngine();
+  engine.syncLiveState(state);
+  const result = engine.parseRecognition(recognition("mute the base", ["mute the bass"]));
+  assert.equal(result.intents.length, 1);
+  assert.equal(JSON.stringify(result.intents), JSON.stringify(engine.parseText("mute the bass").intents));
+});
+
+test("rescoring leaves a mis-heard name alone when it matches nothing in the session", () => {
+  const engine = new MantraEngine();
+  engine.syncLiveState(state);
+  const result = engine.parseRecognition(recognition("mute the kick"));
+  assert.equal(JSON.stringify(result.intents), JSON.stringify(engine.parseText("mute the kick").intents));
+  assert.ok(!JSON.stringify(result.intents).includes("Bass"));
+});
+
 test("session-state rescoring executes no more wrong intents than the primary transcript alone", () => {
   const fixture = JSON.parse(readFileSync(fileURLToPath(new URL("./fixtures/rescoring-labelled.json", import.meta.url)), "utf-8")) as {
     session: Parameters<MantraEngine["syncLiveState"]>[0];
