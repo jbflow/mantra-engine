@@ -14,7 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Pins `musical-intent-protocol` to tag `v0.3.1` (was `2028316`, MIP 0.3.0).
 - Narrows MIP intent types at zod boundaries.
 
-## [0.1.0]
+## [0.1.0-alpha.1]
 
 ### Added
 - Initial in-process engine: transcript parsing and MIP intent validation.
