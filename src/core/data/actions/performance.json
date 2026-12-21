@@ -3,7 +3,12 @@
   "actions": [
     {
       "action": "trigger_scene",
-      "templates": ["play the {scene_name} scene", "trigger scene {scene_name}"],
+      "templates": [
+        "play the {scene_name} scene", "trigger scene {scene_name}",
+        "launch scene {scene_name}", "fire scene {scene_name}",
+        "launch the {scene_name} scene", "fire the {scene_name} scene", "trigger the {scene_name} scene",
+        "launch {scene_name}", "fire {scene_name}", "trigger {scene_name}"
+      ],
       "slots": {
         "scene_name": { "type": "scene" }
       }
@@ -16,6 +21,25 @@
         "track": { "type": "track" }
       },
       "target": "track"
+    },
+    {
+      "action": "trigger_clip",
+      "templates": [
+        "launch clip {clip_name}", "fire clip {clip_name}", "trigger clip {clip_name}",
+        "launch the {clip_name} clip", "fire the {clip_name} clip", "trigger the {clip_name} clip"
+      ],
+      "slots": {
+        "clip_name": { "type": "clip" }
+      },
+      "derive": { "target": { "from": "clip_name", "rule": "clip_track" } }
+    },
+    {
+      "action": "trigger_clip",
+      "templates": ["launch {clip_name}", "fire {clip_name}", "trigger {clip_name}"],
+      "slots": {
+        "clip_name": { "type": "clip", "unless_scene": true }
+      },
+      "derive": { "target": { "from": "clip_name", "rule": "clip_track" } }
     }
   ]
 }

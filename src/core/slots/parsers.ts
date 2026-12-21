@@ -97,7 +97,7 @@ export const trackSlot: SlotParser = (raw, _definition, context) => {
   const cleaned = raw.trim().replace(/^the\s+/i, "");
   if (cleaned.length === 0) return undefined;
   if (/\s(on|from)\s/i.test(cleaned)) return undefined;
-  if (/^(scene|clip|device|parameter)\s/i.test(cleaned)) return undefined;
+  if (/^(scene|clip|device|parameter|cue|marker)\s/i.test(cleaned)) return undefined;
   if (/^(it|this|that|track|this track|selected track)$/i.test(cleaned)) return undefined;
   const position = /^(?:track\s+)?(\d+)$/i.exec(cleaned);
   if (position) return { track_name: position[1] };
@@ -112,6 +112,37 @@ export const sceneSlot: SlotParser = (raw, _definition, context) => {
   const wanted = raw.trim().toLowerCase();
   const scene = (context.scenes ?? []).find((s) => s.toLowerCase() === wanted);
   return scene ? scene : undefined;
+};
+
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** The tracks holding a clip with this name, ignoring case. */
+export const clipTracks = (context: MatchContext, name: string) =>
+  context.tracks.filter((track) => (track.clips ?? []).some((clip) => sameName(clip, name)));
+
+/**
+ * Matches an existing cue point by name, ignoring case. Returns the canonical name.
+ * With `exclusive`, a name that is also a scene or clip is rejected, so a phrase
+ * with no cue keyword never picks a cue over them.
+ */
+export const cueSlot: SlotParser = (raw, definition, context) => {
+  const cue = (context.cue_points ?? []).find((c) => sameName(c, raw));
+  if (!cue) return undefined;
+  if (definition.exclusive && (sceneSlot(raw, definition, context) !== undefined || clipTracks(context, raw).length > 0)) {
+    return undefined;
+  }
+  return cue;
+};
+
+/**
+ * Matches a clip by name on exactly one track, ignoring case. Returns the canonical name.
+ * With `unless_scene`, a name that is also a scene is rejected, so scenes win over clips.
+ */
+export const clipSlot: SlotParser = (raw, definition, context) => {
+  const tracks = clipTracks(context, raw);
+  if (tracks.length !== 1) return undefined;
+  if (definition.unless_scene && sceneSlot(raw, definition, context) !== undefined) return undefined;
+  return (tracks[0].clips ?? []).find((clip) => sameName(clip, raw));
 };
 
 /** Matches one of a fixed list of options, ignoring case. Returns the canonical option. */
@@ -169,6 +200,8 @@ export const SLOT_PARSERS: Record<string, SlotParser> = {
   unit: unitSlot,
   track: trackSlot,
   scene: sceneSlot,
+  cue: cueSlot,
+  clip: clipSlot,
   choice: choiceSlot,
   device: deviceSlot,
   parameter: parameterSlot,

@@ -1,11 +1,10 @@
 import {
-  EnvelopeSchema,
-  IntentSchema,
   makeEnvelope,
   type Envelope,
   type Intent,
   type Source
 } from "musical-intent-protocol";
+import { EnvelopeSchema, IntentSchema } from "./mipSchemas.js";
 
 export type ValidationResult = {
   envelopes: Envelope[];

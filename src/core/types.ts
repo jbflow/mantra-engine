@@ -7,7 +7,7 @@
  */
 
 export interface MatchContext {
-  tracks: { name: string; devices?: string[]; mute?: boolean; solo?: boolean; arm?: boolean }[];
+  tracks: { name: string; devices?: string[]; clips?: string[]; mute?: boolean; solo?: boolean; arm?: boolean }[];
   scenes?: string[];
   /** Cue point names from the Arrangement, kept separate from scenes. */
   cue_points?: string[];

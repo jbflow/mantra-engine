@@ -1,4 +1,5 @@
-import { IntentSchema, type Domain, type Intent, type TargetRef } from "musical-intent-protocol";
+import { type Domain, type Intent, type TargetRef } from "musical-intent-protocol";
+import { IntentSchema } from "../../validation/mipSchemas.js";
 import { clarificationFor } from "./clarifications.js";
 import { parseClause } from "./clauseParser.js";
 import { normalizeClause, splitClauses } from "./support/clauses.js";

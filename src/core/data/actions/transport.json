@@ -71,6 +71,59 @@
       }
     },
     {
+      "action": "locate",
+      "templates": [
+        "jump to cue[ point] {cue_name}", "go to cue[ point] {cue_name}",
+        "jump to marker {cue_name}", "go to marker {cue_name}",
+        "jump to the {cue_name} cue", "go to the {cue_name} cue",
+        "jump to the {cue_name} marker", "go to the {cue_name} marker"
+      ],
+      "slots": {
+        "cue_name": { "type": "cue" }
+      }
+    },
+    {
+      "action": "locate",
+      "templates": ["jump to {cue_name}", "go to {cue_name}"],
+      "slots": {
+        "cue_name": { "type": "cue", "exclusive": true }
+      }
+    },
+    {
+      "action": "create_cue",
+      "templates": [
+        "create[ a] cue[ point] called {name} at bar {bars}", "add[ a] cue[ point] called {name} at bar {bars}",
+        "create[ a] marker called {name} at bar {bars}", "add[ a] marker called {name} at bar {bars}",
+        "create[ a] cue[ point] at bar {bars}", "add[ a] cue[ point] at bar {bars}",
+        "create[ a] marker at bar {bars}", "add[ a] marker at bar {bars}",
+        "create[ a] cue[ point] called {name}", "add[ a] cue[ point] called {name}",
+        "create[ a] marker called {name}", "add[ a] marker called {name}",
+        "create[ a] cue[ point]", "add[ a] cue[ point]", "create[ a] marker", "add[ a] marker"
+      ],
+      "slots": {
+        "name": { "type": "text" },
+        "bars": { "type": "number", "min": 1 }
+      }
+    },
+    {
+      "action": "rename_cue",
+      "templates": ["rename cue[ point] {cue_name} to {new_name}", "rename marker {cue_name} to {new_name}"],
+      "slots": {
+        "cue_name": { "type": "cue" },
+        "new_name": { "type": "text" }
+      }
+    },
+    {
+      "action": "delete_cue",
+      "templates": [
+        "delete cue[ point] {cue_name}", "delete marker {cue_name}",
+        "remove cue[ point] {cue_name}", "remove marker {cue_name}"
+      ],
+      "slots": {
+        "cue_name": { "type": "cue" }
+      }
+    },
+    {
       "action": "set_time_signature",
       "templates": ["time signature {numerator} {denominator}", "time signature {numerator}/{denominator}"],
       "slots": {

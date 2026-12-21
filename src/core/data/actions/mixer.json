@@ -95,6 +95,48 @@
       },
       "target": "track",
       "fixed": { "control": "send" }
+    },
+    {
+      "action": "set_routing",
+      "templates": ["set {track} output to {routing_name} channel {sub_routing_name}", "set the output on {track} to {routing_name} channel {sub_routing_name}"],
+      "slots": {
+        "track": { "type": "track" },
+        "routing_name": { "type": "text" },
+        "sub_routing_name": { "type": "text" }
+      },
+      "target": "track",
+      "fixed": { "direction": "output" }
+    },
+    {
+      "action": "set_routing",
+      "templates": ["set {track} output to {routing_name}", "set the output on {track} to {routing_name}"],
+      "slots": {
+        "track": { "type": "track" },
+        "routing_name": { "type": "text" }
+      },
+      "target": "track",
+      "fixed": { "direction": "output" }
+    },
+    {
+      "action": "set_routing",
+      "templates": ["set {track} input to {routing_name} channel {sub_routing_name}", "set the input on {track} to {routing_name} channel {sub_routing_name}"],
+      "slots": {
+        "track": { "type": "track" },
+        "routing_name": { "type": "text" },
+        "sub_routing_name": { "type": "text" }
+      },
+      "target": "track",
+      "fixed": { "direction": "input" }
+    },
+    {
+      "action": "set_routing",
+      "templates": ["set {track} input to {routing_name}", "set the input on {track} to {routing_name}"],
+      "slots": {
+        "track": { "type": "track" },
+        "routing_name": { "type": "text" }
+      },
+      "target": "track",
+      "fixed": { "direction": "input" }
     }
   ]
 }
