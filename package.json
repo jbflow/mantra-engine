@@ -1,6 +1,6 @@
 {
   "name": "mantra-engine",
-  "version": "0.1.0",
+  "version": "0.2.0-beta.1",
   "private": true,
   "type": "module",
   "main": "./dist/index.js",
@@ -21,7 +21,7 @@
     "test:coverage": "node --import tsx --experimental-test-coverage --test 'tests/**/*.test.ts'"
   },
   "dependencies": {
-    "musical-intent-protocol": "git+https://github.com/jbflow/musical-intent-protocol.git#2028316d1dbb4ca4bd9a515eee29e6fb5ba7d90e"
+    "musical-intent-protocol": "github:jbflow/musical-intent-protocol#v0.3.1"
   },
   "devDependencies": {
     "@types/node": "^20.14.0",
