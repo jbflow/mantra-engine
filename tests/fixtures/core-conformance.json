@@ -3,12 +3,13 @@
   "context": {
     "tempo": 120,
     "tracks": [
-      { "name": "Drums", "type": "midi", "devices": [], "mute": false, "solo": false, "arm": false },
-      { "name": "Bass", "type": "midi", "devices": ["Operator"], "mute": true, "solo": false, "arm": false },
+      { "name": "Drums", "type": "midi", "devices": [], "clips": ["Chorus", "Fill"], "mute": false, "solo": false, "arm": false },
+      { "name": "Bass", "type": "midi", "devices": ["Operator"], "clips": ["Groove", "Fill"], "mute": true, "solo": false, "arm": false },
       { "name": "Keys", "type": "midi", "devices": ["EQ Eight", "Operator"], "mute": false, "solo": false, "arm": true },
       { "name": "Lead Vocal", "type": "audio", "devices": [], "mute": false, "solo": true, "arm": false }
     ],
     "scenes": ["Intro", "Chorus"],
+    "cue_points": ["Chorus", "Bridge", "Outro"],
     "selected_track": "Keys",
     "parameters": ["Frequency", "Gain"]
   },
@@ -137,6 +138,16 @@
       "id": "mixer.set_send",
       "utterance": "set the send B on Bass to 3",
       "expect": { "outcome": "intent", "intent": { "domain": "mixer", "intent": { "action": "set", "target": { "track_name": "Bass" }, "control": "send", "send_name": "B", "display_value": 3 } } }
+    },
+    {
+      "id": "mixer.set_output_routing",
+      "utterance": "set Keys output to Master",
+      "expect": { "outcome": "intent", "intent": { "domain": "mixer", "intent": { "action": "set_routing", "target": { "track_name": "Keys" }, "direction": "output", "routing_name": "Master" } } }
+    },
+    {
+      "id": "mixer.set_input_routing_channel",
+      "utterance": "set the input on Bass to Ext In channel 1",
+      "expect": { "outcome": "intent", "intent": { "domain": "mixer", "intent": { "action": "set_routing", "target": { "track_name": "Bass" }, "direction": "input", "routing_name": "Ext In", "sub_routing_name": "1" } } }
     },
     {
       "id": "mixer.decrease_pan",
@@ -281,6 +292,86 @@
     {
       "id": "unrecognised.gibberish",
       "utterance": "purple elephant sandwich",
+      "expect": { "outcome": "unrecognised" }
+    },
+    {
+      "id": "transport.locate_cue_keyword",
+      "utterance": "jump to cue Bridge",
+      "expect": { "outcome": "intent", "intent": { "domain": "transport", "intent": { "action": "locate", "cue_name": "Bridge" } } }
+    },
+    {
+      "id": "transport.locate_marker_ignores_case",
+      "utterance": "go to marker outro",
+      "expect": { "outcome": "intent", "intent": { "domain": "transport", "intent": { "action": "locate", "cue_name": "Outro" } } }
+    },
+    {
+      "id": "transport.locate_cue_keyword_when_a_scene_shares_the_name",
+      "utterance": "jump to cue Chorus",
+      "expect": { "outcome": "intent", "intent": { "domain": "transport", "intent": { "action": "locate", "cue_name": "Chorus" } } }
+    },
+    {
+      "id": "transport.locate_bare_name_only_a_cue",
+      "utterance": "go to Bridge",
+      "expect": { "outcome": "intent", "intent": { "domain": "transport", "intent": { "action": "locate", "cue_name": "Bridge" } } }
+    },
+    {
+      "id": "transport.locate_bare_name_also_a_scene",
+      "utterance": "go to Chorus",
+      "expect": { "outcome": "unrecognised" }
+    },
+    {
+      "id": "transport.locate_unknown_cue",
+      "utterance": "jump to cue Verse",
+      "expect": { "outcome": "unrecognised" }
+    },
+    {
+      "id": "unrecognised.bare_next",
+      "utterance": "next",
+      "expect": { "outcome": "unrecognised" }
+    },
+    {
+      "id": "transport.create_cue_named_at_bar",
+      "utterance": "create a cue called Verse at bar 5",
+      "expect": { "outcome": "intent", "intent": { "domain": "transport", "intent": { "action": "create_cue", "name": "Verse", "bars": 5 } } }
+    },
+    {
+      "id": "transport.create_cue_at_playhead",
+      "utterance": "add a marker",
+      "expect": { "outcome": "intent", "intent": { "domain": "transport", "intent": { "action": "create_cue" } } }
+    },
+    {
+      "id": "transport.rename_cue",
+      "utterance": "rename cue Bridge to Middle Eight",
+      "expect": { "outcome": "intent", "intent": { "domain": "transport", "intent": { "action": "rename_cue", "cue_name": "Bridge", "new_name": "Middle Eight" } } }
+    },
+    {
+      "id": "transport.delete_cue",
+      "utterance": "delete marker Outro",
+      "expect": { "outcome": "intent", "intent": { "domain": "transport", "intent": { "action": "delete_cue", "cue_name": "Outro" } } }
+    },
+    {
+      "id": "performance.launch_prefers_the_scene_over_a_clip",
+      "utterance": "launch Chorus",
+      "expect": { "outcome": "intent", "intent": { "domain": "performance", "intent": { "action": "trigger_scene", "scene_name": "Chorus" } } }
+    },
+    {
+      "id": "performance.launch_scene_ignores_case",
+      "utterance": "launch intro",
+      "expect": { "outcome": "intent", "intent": { "domain": "performance", "intent": { "action": "trigger_scene", "scene_name": "Intro" } } }
+    },
+    {
+      "id": "performance.fire_name_only_a_clip",
+      "utterance": "fire Groove",
+      "expect": { "outcome": "intent", "intent": { "domain": "performance", "intent": { "action": "trigger_clip", "target": { "track_name": "Bass" }, "clip_name": "Groove" } } }
+    },
+    {
+      "id": "performance.launch_clip_keyword_over_a_scene",
+      "utterance": "launch clip Chorus",
+      "expect": { "outcome": "intent", "intent": { "domain": "performance", "intent": { "action": "trigger_clip", "target": { "track_name": "Drums" }, "clip_name": "Chorus" } } }
+    },
+    {
+      "id": "performance.fire_clip_on_two_tracks",
+      "utterance": "fire Fill",
       "expect": { "outcome": "unrecognised" }
     }
   ]

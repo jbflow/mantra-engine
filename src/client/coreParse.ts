@@ -11,6 +11,7 @@ export const toMatchContext = (snapshot: MusicalContextSnapshot, selectedTrack?:
   tracks: (snapshot.tracks ?? []).map((track) => ({
     name: track.name,
     devices: [...(track.devices ?? [])],
+    clips: (track.clips ?? []).filter((clip): clip is string => !!clip),
     mute: track.mute,
     solo: track.solo,
     arm: track.arm,

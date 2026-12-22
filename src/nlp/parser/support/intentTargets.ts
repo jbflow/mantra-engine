@@ -4,7 +4,8 @@ export const targetFromIntent = (intent: Intent): TargetRef | undefined => {
   if (intent.domain === "structure") {
     if (intent.intent.action === "create_track") return intent.intent.role ? { role: intent.intent.role } : undefined;
     if (intent.intent.action === "duplicate_track" || intent.intent.action === "remove_track") return undefined;
-    return intent.intent.target;
+    if ("target" in intent.intent) return intent.intent.target;
+    return undefined;
   }
   if (intent.domain === "parameters") {
     const { role, role_detail, track_name, track_id } = intent.intent.target;

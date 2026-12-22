@@ -76,7 +76,9 @@ function matchTemplate(
   };
 
   for (const [field, { from, rule }] of Object.entries(definition.derive ?? {})) {
-    intent[field] = DERIVE_RULES[rule](String(values[from]));
+    const derived = DERIVE_RULES[rule](String(values[from]), context);
+    if (derived === undefined) return undefined;
+    intent[field] = derived;
   }
 
   const targetNames = Array.isArray(definition.target)

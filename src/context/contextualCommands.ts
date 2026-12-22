@@ -1,5 +1,6 @@
-import { IntentSchema, type Intent } from "musical-intent-protocol";
+import { type Intent } from "musical-intent-protocol";
 import type { TargetRef } from "musical-intent-protocol";
+import { IntentSchema } from "../validation/mipSchemas.js";
 import type {
   MusicalContextSnapshot,
   MusicalObjectEntity,
