@@ -1,6 +1,7 @@
 {
   "name": "mantra-engine",
   "version": "0.2.0-beta.1",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "main": "./dist/index.js",
